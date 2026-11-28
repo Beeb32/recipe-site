@@ -1,4 +1,5 @@
 import { DishMedia } from "@/components/DishMedia";
+import { ServingsScaler } from "@/components/ServingsScaler";
 import { recipeImageSrc } from "@/lib/recipeImages";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -199,15 +200,7 @@ export default async function RecipePage({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
         <section className="sm:col-span-1 sm:sticky sm:top-24 sm:self-start rounded-2xl border border-black/10 dark:border-white/10 p-5">
-          <h2 className="font-semibold mb-3">{strings.ingredients}</h2>
-          <ul className="space-y-2 text-sm">
-            {recipe.ingredients.map((item, i) => (
-              <li key={i} className="flex gap-2">
-                <span className="opacity-50">•</span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
+          <ServingsScaler items={recipe.ingredients} baseServings={recipe.servings} locale={locale} />
         </section>
 
         <section className="sm:col-span-2">

@@ -172,3 +172,36 @@ test("Bulgarian search: meat adjectives, yogurt is not milk", () => {
   assert.equal(bgTermMatches("кисело мляко", "кисело мляко"), true);
   assert.equal(bgTermMatches("кокосово мляко", "мляко"), true);
 });
+
+import { scaleLine } from "../src/lib/scale.ts";
+
+test("serving scaler", () => {
+  const cases = [
+    ["1 1/2 cups flour", 2, "3 cups flour"],
+    ["1 cup flour", 2, "2 cups flour"],
+    ["2 cups milk", 0.5, "1 cup milk"],
+    ["2-3 tbsp oil", 2, "4-6 tbsp oil"],
+    ["1 lb (450 g) pork shoulder", 2, "2 lb (900 g) pork shoulder"],
+    ["3 inch piece ginger", 2, "3 inch piece ginger"],
+    ["Salt to taste", 3, "Salt to taste"],
+    ["4 eggs", 0.5, "2 eggs"],
+    ["2 eggs", 0.5, "1 egg"],
+    ["1 egg", 3, "3 eggs"],
+    ["1 egg", 1.25, "1 egg"],
+    ["1 small onion, diced", 1.75, "1 1/2 small onions, diced"],
+    ["1 onion, diced", 1.25, "1 onion, diced"],
+    ["1/2 чаша мляко", 2, "1 чаша мляко"],
+    ["3/4 чаша мляко", 2, "1 1/2 чаши мляко"],
+    ["2 яйца", 0.5, "1 яйце"],
+    ["450 г кайма", 1.5, "675 г кайма"],
+    ["1 (14 oz) can tomatoes", 2, "2 (14 oz) cans tomatoes"],
+    ["½ cup sugar", 3, "1 1/2 cups sugar"],
+    ["3 cloves garlic, minced", 1 / 3, "1 clove garlic, minced"],
+    ["2 large ripe tomatoes, diced", 1.5, "3 large ripe tomatoes, diced"],
+    ["2 tbsp lime juice", 1.5, "3 tbsp lime juice"],
+    ["1 egg yolk", 3, "3 egg yolks"],
+    ["1/8 tsp salt", 0.25, "1/8 tsp salt"],
+    ["1 tbsp sugar", 1, "1 tbsp sugar"],
+  ];
+  for (const [line, f, want] of cases) assert.equal(scaleLine(line, f), want, `${line} x ${f}`);
+});
