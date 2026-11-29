@@ -1,5 +1,6 @@
 import { DishMedia } from "@/components/DishMedia";
 import { ServingsScaler } from "@/components/ServingsScaler";
+import { MethodTabs } from "@/components/MethodTabs";
 import { recipeImageSrc } from "@/lib/recipeImages";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -204,15 +205,7 @@ export default async function RecipePage({
         </section>
 
         <section className="sm:col-span-2">
-          <h2 className="font-semibold mb-3">{strings.steps}</h2>
-          <ol className="space-y-3 text-sm">
-            {recipe.steps.map((step, i) => (
-              <li key={i} className="flex gap-3">
-                <span className="font-medium opacity-50">{i + 1}.</span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
+          <MethodTabs steps={recipe.steps} multicooker={recipe.multicooker} locale={locale} />
         </section>
       </div>
 

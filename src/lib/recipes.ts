@@ -45,9 +45,19 @@ export type NutritionInfo = {
   fatG: number;
 };
 
+export type MulticookerInfo = {
+  minutes: number;
+  // Program keys (sear, pressure, slow, steam, airfry) - labelled per locale in i18n.
+  programs: string[];
+  steps: string[];
+  tip: string;
+};
+
 export type RecipeDetail = RecipeSummary & {
   ingredients: string[];
   steps: string[];
+  // Optional Ninja Foodi version of the method (same ingredients), null for recipes that have none.
+  multicooker: MulticookerInfo | null;
   // Null until this recipe has been through a nutrition-estimate batch -
   // always LLM-estimated from ingredients/servings, never lab-measured.
   nutrition: NutritionInfo | null;
@@ -146,10 +156,13 @@ export const getRecipeBySlug = cache(async function getRecipeBySlug(
         orderBy: { position: "asc" },
       },
       translations: { where: { locale } },
+      multicooker: { include: { translations: { where: { locale } } } },
     },
   });
   if (!r) return null;
   const translation = r.translations[0];
+  const mc = r.multicooker;
+  const mcTranslation = mc?.translations[0];
   return {
     id: r.id,
     slug: r.slug,
@@ -167,6 +180,14 @@ export const getRecipeBySlug = cache(async function getRecipeBySlug(
       quantity: ri.quantity,
     })),
     steps: translation?.steps ? parseJsonArray(translation.steps) : parseJsonArray(r.steps),
+    multicooker: mc
+      ? {
+          minutes: mc.minutes,
+          programs: parseJsonArray(mc.programs),
+          steps: parseJsonArray(mcTranslation?.steps ?? mc.steps),
+          tip: mcTranslation?.tip ?? mc.tip,
+        }
+      : null,
     tags: parseJsonArray(r.tags),
     nutrition:
       r.caloriesPerServing != null && r.proteinG != null && r.carbsG != null && r.fatG != null
@@ -196,7 +217,8 @@ export const getAllTags = unstable_cache(
     for (const r of recipes) {
       for (const tag of parseJsonArray(r.tags)) tagSet.add(tag);
     }
-    return Array.from(tagSet).sort();
+    // "ninja" (recipes with a Ninja Foodi version) is pinned first so the filter chip is easy to find.
+    return Array.from(tagSet).sort((a, b) => (a === "ninja" ? -1 : b === "ninja" ? 1 : a.localeCompare(b)));
   },
   ["getAllTags"],
   { revalidate: 300 },

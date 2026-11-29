@@ -57,6 +57,33 @@ model Recipe {
   comments          Comment[]
   recipeIngredients RecipeIngredient[]
   translations      RecipeTranslation[]
+  multicooker       MulticookerVariant?
+}
+
+// An optional "how to cook it in the Ninja Foodi MAX SmartLid multi-cooker" version of a recipe. Same ingredients
+// as the recipe itself (so the servings scaler and shopping list keep working); only the method differs.
+// programs is a JSON array of program keys (sear, pressure, slow, steam, airfry) shown as chips; minutes is an
+// estimate of total machine time including pressurising and pressure release - all times are estimates, not lab-tested.
+model MulticookerVariant {
+  id           String                        @id @default(cuid())
+  recipeId     String                        @unique
+  minutes      Int
+  programs     String // JSON array of program keys
+  steps        String // JSON array, English
+  tip          String // one short English tip/warning ("" if none)
+  recipe       Recipe                        @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  translations MulticookerVariantTranslation[]
+}
+
+model MulticookerVariantTranslation {
+  id        String             @id @default(cuid())
+  variantId String
+  locale    String
+  steps     String // JSON array
+  tip       String
+  variant   MulticookerVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([variantId, locale])
 }
 
 // Translated title/description/steps for one recipe in one language (e.g.
