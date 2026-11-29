@@ -53,7 +53,7 @@ const strings = {
     ninjaTotal: (n: number) => `≈ ${n} min in the Ninja`,
     ninjaNote:
       "Written for the Ninja Foodi MAX SmartLid (OL650). Times are estimates at Hi pressure, not lab-tested. Always keep at least 250 ml of liquid in the pot, never fill past the PRESSURE MAX line, and fill no more than half for rice, beans and lentils.",
-    ninjaPrograms: { sear: "Sear/Sauté", pressure: "Pressure", slow: "Slow Cook", steam: "Steam", airfry: "Air Fry" } as Record<string, string>,
+    ninjaPrograms: { sear: "Sear/Sauté", pressure: "Pressure", slow: "Slow Cook", steam: "Steam", airfry: "Air Fry", yogurt: "Yogurt" } as Record<string, string>,
     myFavorites: "My Favorites",
     favoritesSubheading: "Recipes you've saved.",
     noFavoritesYet: "No favorites yet - save a recipe from its page to see it here.",
@@ -157,7 +157,7 @@ const strings = {
     ninjaTotal: (n: number) => `≈ ${n} мин в Ninja`,
     ninjaNote:
       "Написано за Ninja Foodi MAX SmartLid (OL650). Времената са приблизителни при Hi налягане и не са изпробвани в лаборатория. Дръжте винаги поне 250 мл течност в тенджерата, не пълнете над линията PRESSURE MAX и не повече от половината за ориз, боб и леща.",
-    ninjaPrograms: { sear: "Запържване", pressure: "Налягане", slow: "Бавно готвене", steam: "На пара", airfry: "Еър фрайър" } as Record<string, string>,
+    ninjaPrograms: { sear: "Запържване", pressure: "Налягане", slow: "Бавно готвене", steam: "На пара", airfry: "Еър фрайър", yogurt: "Кисело мляко" } as Record<string, string>,
     myFavorites: "Любими рецепти",
     favoritesSubheading: "Рецептите, които си запазил.",
     noFavoritesYet: "Все още няма любими - запази рецепта от нейната страница, за да я видиш тук.",
