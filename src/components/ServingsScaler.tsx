@@ -18,14 +18,14 @@ export function ServingsScaler({ items, baseServings, locale }: { items: string[
 
   const step = (delta: number) => setServings((n) => Math.min(MAX, Math.max(MIN, n + delta)));
   const btn =
-    "flex h-8 w-8 items-center justify-center rounded-full border border-black/15 dark:border-white/25 text-lg leading-none transition hover:border-accent hover:text-accent disabled:opacity-30 disabled:hover:border-black/15 dark:disabled:hover:border-white/25 disabled:hover:text-inherit";
+    "flex h-7 w-7 flex-none items-center justify-center rounded-full border border-black/15 dark:border-white/25 text-lg leading-none transition hover:border-accent hover:text-accent disabled:opacity-30 disabled:hover:border-black/15 dark:disabled:hover:border-white/25 disabled:hover:text-inherit";
 
   return (
     <>
       <h2 className="font-semibold mb-3">{strings.ingredients}</h2>
-      <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-black/10 dark:border-white/10 px-3 py-2">
+      <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-black/10 dark:border-white/10 py-2 pl-3 pr-1.5">
         <span className="text-sm opacity-70">{strings.servingsLabel}</span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           <button type="button" className={btn} onClick={() => step(-1)} disabled={servings <= MIN} aria-label={strings.servingsFewer}>
             −
           </button>

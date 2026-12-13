@@ -1,5 +1,7 @@
 import { DishMedia } from "@/components/DishMedia";
 import { Icon } from "@/components/Icons";
+import { Description } from "@/components/Description";
+import { RecipeActions } from "@/components/RecipeActions";
 import { ServingsScaler } from "@/components/ServingsScaler";
 import { MethodTabs } from "@/components/MethodTabs";
 import { recipeImageSrc } from "@/lib/recipeImages";
@@ -80,6 +82,7 @@ export default async function RecipePage({
     getComments(recipe.id),
   ]);
   const toggleAction = toggleFavorite.bind(null, recipe.id, recipe.slug);
+  const actionButton = "flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] transition-colors hover:border-accent";
 
   const recipeUrl = `${SITE_URL}/recipes/${recipe.slug}`;
   const jsonLd = {
@@ -116,100 +119,99 @@ export default async function RecipePage({
   };
 
   return (
-    <main className="max-w-3xl mx-auto px-6 py-12">
+    <main className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <div className={`group relative overflow-hidden rounded-3xl border border-black/10 dark:border-white/10 mb-6 ${recipeImageSrc(recipe.slug, "hero") ? "aspect-[16/10] sm:aspect-[2/1]" : "h-36 sm:h-44"}`}>
-        <DishMedia slug={recipe.slug} emoji={recipe.imageEmoji} tags={recipe.tags} title={recipe.title} kind="hero" priority sizes="(min-width: 768px) 768px, 100vw" />
-        {recipeImageSrc(recipe.slug, "hero") && (
-          <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/20" />
-        )}
-        <div className="absolute right-3 top-3">
-          {user ? (
-            <form action={toggleAction}>
-              <button
-                type="submit"
-                className={`rounded-full px-4 py-2 text-sm font-medium backdrop-blur transition-colors ${
-                  favorited
-                    ? "bg-accent text-black"
-                    : "bg-black/55 text-white hover:bg-black/70"
-                }`}
-              >
-                {favorited ? strings.saved : strings.save}
-              </button>
-            </form>
-          ) : (
-            <Link href="/login" className="rounded-full bg-black/55 text-white backdrop-blur px-4 py-2 text-sm hover:bg-black/70 transition-colors">
-              {strings.logInToSave}
-            </Link>
-          )}
-        </div>
-      </div>
-      <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight mb-2">{recipe.title}</h1>
-      <p className="opacity-70 mb-5 leading-relaxed">{recipe.description}</p>
+      <Link href="/" className="inline-block text-[13px] opacity-60 hover:opacity-100 mb-3">
+        ← {strings.allRecipes}
+      </Link>
+      <h1 className="text-3xl sm:text-[40px] font-semibold tracking-tight leading-tight mb-2">{recipe.title}</h1>
+      <Description text={recipe.description} more={strings.readMore} less={strings.readLess} />
 
-      <div className="flex flex-wrap gap-2 text-sm mb-5">
-        <span className="flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 px-3 py-1.5">
-          <Icon name="clock" size={15} />
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-medium">
+        <span className="flex items-center gap-1.5">
+          <Icon name="clock" />
           {recipe.cookTimeMinutes} {strings.min}
         </span>
-        <span className="flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 px-3 py-1.5">
-          <Icon name="people" size={15} />
+        <span className="flex items-center gap-1.5">
+          <Icon name="people" />
           {recipe.servings} {strings.servings}
         </span>
         {recipe.nutrition && (
-          <span title={strings.nutritionEstimated} className="flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 px-3 py-1.5">
-            <Icon name="flame" size={15} />
+          <span title={strings.nutritionEstimated} className="flex items-center gap-1.5">
+            <Icon name="flame" />
             {recipe.nutrition.caloriesPerServing} {strings.kcal}
           </span>
         )}
+        <RecipeActions
+          rateLabel={ratingSummary.count > 0 ? `${ratingSummary.average.toFixed(1)} (${ratingSummary.count})` : strings.rate}
+          save={
+            user ? (
+              <form action={toggleAction}>
+                <button
+                  type="submit"
+                  aria-pressed={favorited}
+                  className={`${actionButton} ${favorited ? "border-accent text-accent [&_svg]:fill-current" : "border-black/10 dark:border-white/12"}`}
+                >
+                  <Icon name="heart" size={15} />
+                  {favorited ? strings.saved : strings.save}
+                </button>
+              </form>
+            ) : (
+              <Link href="/login" title={strings.logInToSave} className={`${actionButton} border-black/10 dark:border-white/12`}>
+                <Icon name="heart" size={15} />
+                {strings.save}
+              </Link>
+            )
+          }
+        >
+          <RatingWidget
+            recipeId={recipe.id}
+            recipeSlug={recipe.slug}
+            average={ratingSummary.average}
+            count={ratingSummary.count}
+            userRating={userRating}
+            canRate={user !== null}
+            locale={locale}
+          />
+        </RecipeActions>
       </div>
 
-      <div className="mb-6">
-        <RatingWidget
-          recipeId={recipe.id}
-          recipeSlug={recipe.slug}
-          average={ratingSummary.average}
-          count={ratingSummary.count}
-          userRating={userRating}
-          canRate={user !== null}
-        />
-      </div>
-
-      <div className="flex flex-wrap gap-2 mb-10">
-        {recipe.tags.map((tag) => (
-          <span
-            key={tag}
-            className="rounded-full border border-black/10 dark:border-white/15 px-3 py-1 text-xs capitalize"
-          >
-            {tagLabel(locale, tag)}
-          </span>
+      <ul className="mt-3 flex flex-wrap text-xs opacity-60">
+        {recipe.tags.map((tag, i) => (
+          <li key={tag} className="flex">
+            {i > 0 && <span aria-hidden className="px-1.5">·</span>}
+            <span className="inline-block first-letter:uppercase">{tagLabel(locale, tag)}</span>
+          </li>
         ))}
+      </ul>
+
+      <div className={`group relative overflow-hidden rounded-xl border border-black/10 dark:border-white/10 mt-5 ${recipeImageSrc(recipe.slug, "hero") ? "aspect-[16/10] sm:aspect-[2/1]" : "h-36 sm:h-40"}`}>
+        <DishMedia slug={recipe.slug} emoji={recipe.imageEmoji} tags={recipe.tags} title={recipe.title} kind="hero" priority sizes="(min-width: 768px) 768px, 100vw" />
       </div>
 
       {recipe.nutrition && (
-        <div className="mb-10">
-          <h2 className="font-semibold mb-1">{strings.nutrition}</h2>
-          <p className="text-xs opacity-50 mb-3">{strings.nutritionEstimated}</p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <section aria-label={strings.nutrition} className="mt-3">
+          <dl className="grid grid-cols-4 divide-x divide-black/10 dark:divide-white/10 rounded-xl border border-black/10 dark:border-white/10 bg-card text-center">
             {[
-              [recipe.nutrition.caloriesPerServing, strings.calories],
-              [`${recipe.nutrition.proteinG}g`, strings.protein],
-              [`${recipe.nutrition.carbsG}g`, strings.carbs],
-              [`${recipe.nutrition.fatG}g`, strings.fat],
+              [recipe.nutrition.caloriesPerServing, strings.kcal],
+              [`${recipe.nutrition.proteinG} ${strings.gram}`, strings.protein.toLowerCase()],
+              [`${recipe.nutrition.carbsG} ${strings.gram}`, strings.carbs.toLowerCase()],
+              [`${recipe.nutrition.fatG} ${strings.gram}`, strings.fat.toLowerCase()],
             ].map(([value, label]) => (
-              <div key={String(label)} className="rounded-2xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] px-4 py-3">
-                <div className="text-xl font-semibold text-accent">{value}</div>
-                <div className="text-xs opacity-60">{label}</div>
+              <div key={String(label)} className="flex flex-col-reverse px-1 py-2.5">
+                <dt className="text-[11px] sm:text-xs opacity-60">{label}</dt>
+                <dd className="font-serif text-lg font-semibold">{value}</dd>
               </div>
             ))}
-          </div>
-        </div>
+          </dl>
+          <p className="mt-1 text-right text-[11px] opacity-50">{strings.estimatedNutrition}</p>
+        </section>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
+      <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-8">
         <section className="sm:col-span-1 sm:sticky sm:top-24 sm:self-start rounded-2xl border border-black/10 dark:border-white/10 p-5">
           <ServingsScaler items={recipe.ingredients} baseServings={recipe.servings} locale={locale} />
         </section>
@@ -224,6 +226,7 @@ export default async function RecipePage({
         recipeSlug={recipe.slug}
         comments={comments}
         canComment={user !== null}
+        locale={locale}
       />
     </main>
   );
