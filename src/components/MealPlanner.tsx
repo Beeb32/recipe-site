@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import type { Locale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
+import { DishIcon } from "@/components/DishIcon";
 import {
   DEFAULT_GOAL,
   MEALS,
@@ -201,9 +202,7 @@ function Planner({
         {...dropProps}
       >
         <Link href={`/recipes/${recipe.slug}`} draggable={false} className="flex items-start gap-2">
-          <span className="text-2xl leading-none" aria-hidden>
-            {recipe.emoji}
-          </span>
+          <DishIcon emoji={recipe.emoji} slug={recipe.slug} tags={recipe.tags}className="h-6 w-6 text-accent stroke-[2.6]" />
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-medium leading-snug line-clamp-2 hover:text-accent">{recipe.title}</span>
             <span className="mt-0.5 block text-[11px] opacity-60">
@@ -299,10 +298,10 @@ function Planner({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={autoFill} className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-black hover:brightness-110 transition">
-            ✨ {strings.plannerAutoFill}
+            {strings.plannerAutoFill}
           </button>
           <button type="button" onClick={() => setShowList(true)} className={btn}>
-            🛒 {strings.plannerShopping(Object.keys(counts).length)}
+            {strings.plannerShopping(Object.keys(counts).length)}
           </button>
           <button type="button" onClick={clearWeek} disabled={planned === 0} className={`${btn} disabled:opacity-40 disabled:hover:border-black/15`}>
             {strings.plannerClear}

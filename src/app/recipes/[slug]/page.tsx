@@ -1,4 +1,5 @@
 import { DishMedia } from "@/components/DishMedia";
+import { Icon } from "@/components/Icons";
 import { ServingsScaler } from "@/components/ServingsScaler";
 import { MethodTabs } from "@/components/MethodTabs";
 import { recipeImageSrc } from "@/lib/recipeImages";
@@ -121,8 +122,10 @@ export default async function RecipePage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <div className={`group relative overflow-hidden rounded-3xl border border-black/10 dark:border-white/10 mb-6 ${recipeImageSrc(recipe.slug, "hero") ? "aspect-[16/10] sm:aspect-[2/1]" : "h-36 sm:h-44"}`}>
-        <DishMedia slug={recipe.slug} emoji={recipe.imageEmoji} title={recipe.title} kind="hero" priority sizes="(min-width: 768px) 768px, 100vw" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/20" />
+        <DishMedia slug={recipe.slug} emoji={recipe.imageEmoji} tags={recipe.tags} title={recipe.title} kind="hero" priority sizes="(min-width: 768px) 768px, 100vw" />
+        {recipeImageSrc(recipe.slug, "hero") && (
+          <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/20" />
+        )}
         <div className="absolute right-3 top-3">
           {user ? (
             <form action={toggleAction}>
@@ -148,11 +151,18 @@ export default async function RecipePage({
       <p className="opacity-70 mb-5 leading-relaxed">{recipe.description}</p>
 
       <div className="flex flex-wrap gap-2 text-sm mb-5">
-        <span className="rounded-full border border-black/10 dark:border-white/15 px-3.5 py-1.5">⏱ {recipe.cookTimeMinutes} {strings.min}</span>
-        <span className="rounded-full border border-black/10 dark:border-white/15 px-3.5 py-1.5">🍽 {recipe.servings} {strings.servings}</span>
+        <span className="flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 px-3 py-1.5">
+          <Icon name="clock" size={15} />
+          {recipe.cookTimeMinutes} {strings.min}
+        </span>
+        <span className="flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 px-3 py-1.5">
+          <Icon name="people" size={15} />
+          {recipe.servings} {strings.servings}
+        </span>
         {recipe.nutrition && (
-          <span title={strings.nutritionEstimated} className="rounded-full border border-black/10 dark:border-white/15 px-3.5 py-1.5">
-            🔥 {recipe.nutrition.caloriesPerServing} {strings.kcal}
+          <span title={strings.nutritionEstimated} className="flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 px-3 py-1.5">
+            <Icon name="flame" size={15} />
+            {recipe.nutrition.caloriesPerServing} {strings.kcal}
           </span>
         )}
       </div>

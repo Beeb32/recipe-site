@@ -1,5 +1,7 @@
 "use client";
 
+import { DishIcon } from "@/components/DishIcon";
+
 export default function Error({
   reset,
 }: {
@@ -8,7 +10,7 @@ export default function Error({
 }) {
   return (
     <main className="max-w-md mx-auto px-6 py-24 text-center">
-      <div className="text-5xl mb-4">🔥</div>
+      <DishIcon emoji="🍳" className="h-16 w-16 mx-auto mb-4 text-accent" />
       <h1 className="text-2xl font-semibold tracking-tight mb-2">Something went wrong</h1>
       <p className="opacity-70 mb-6">An unexpected error occurred. You can try again.</p>
       <button

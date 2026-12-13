@@ -1,21 +1,15 @@
 import Image from "next/image";
+import { DishIcon } from "@/components/DishIcon";
 import { recipeImageSrc, type RecipeImageKind } from "@/lib/recipeImages";
-
-// A stable hue per recipe (same slug -> same colours every time), so a grid of
-// emoji-only recipes still looks varied instead of one repeated tile.
-function hueFor(slug: string): number {
-  let h = 0;
-  for (let i = 0; i < slug.length; i++) h = (h * 31 + slug.charCodeAt(i)) % 360;
-  return h;
-}
 
 /**
  * The picture area of a recipe card / recipe page: the dish picture when the recipe has one,
- * otherwise a tinted tile with its emoji. Fills its (relatively positioned) parent.
+ * otherwise a calm tile with a line drawing of the kind of dish. Fills its (relatively positioned) parent.
  */
 export function DishMedia({
   slug,
   emoji,
+  tags,
   title,
   kind = "card",
   priority = false,
@@ -23,6 +17,7 @@ export function DishMedia({
 }: {
   slug: string;
   emoji: string;
+  tags: string[];
   title: string;
   kind?: RecipeImageKind;
   priority?: boolean;
@@ -41,16 +36,9 @@ export function DishMedia({
       />
     );
   }
-  const h = hueFor(slug);
   return (
-    <div
-      aria-hidden
-      className="absolute inset-0 flex items-center justify-center"
-      style={{
-        background: `radial-gradient(circle at 30% 25%, hsl(${h} 45% 30%) 0%, hsl(${(h + 40) % 360} 40% 16%) 70%)`,
-      }}
-    >
-      <span className={`drop-shadow-lg ${kind === "hero" ? "text-8xl" : "text-6xl"}`}>{emoji}</span>
+    <div aria-hidden className="absolute inset-0 flex items-center justify-center bg-tile text-accent">
+      <DishIcon emoji={emoji} slug={slug} tags={tags} className={`opacity-85 ${kind === "hero" ? "h-24 w-24" : "h-[72px] w-[72px]"}`} />
     </div>
   );
 }

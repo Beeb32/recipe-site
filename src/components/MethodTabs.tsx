@@ -41,7 +41,7 @@ export function MethodTabs({ steps, multicooker, locale }: { steps: string[]; mu
               </span>
             ))}
           </div>
-          {multicooker.tip && <p className="mb-2 leading-relaxed">💡 {multicooker.tip}</p>}
+          {multicooker.tip && <p className="mb-2 leading-relaxed">{multicooker.tip}</p>}
           <p className="text-xs opacity-60 leading-relaxed">{strings.ninjaNote}</p>
         </div>
       )}

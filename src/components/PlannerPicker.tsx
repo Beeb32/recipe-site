@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import type { Meal, PlanRecipe } from "@/lib/planner";
+import { DishIcon } from "@/components/DishIcon";
 
 /** A modal list for choosing the recipe of one meal slot. */
 export function PlannerPicker({
@@ -120,8 +121,8 @@ export function PlannerPicker({
                   r.slug === currentSlug ? "bg-accent/10" : ""
                 }`}
               >
-                <span className="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-black/5 dark:bg-white/10 text-2xl" aria-hidden>
-                  {r.emoji}
+                <span className="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-tile text-accent" aria-hidden>
+                  <DishIcon emoji={r.emoji} slug={r.slug} tags={r.tags}className="h-7 w-7 stroke-[2.4]" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">
@@ -129,8 +130,8 @@ export function PlannerPicker({
                     {r.title}
                   </span>
                   <span className="block text-xs opacity-60">
-                    ⏱ {r.time} {strings.min}
-                    {r.kcal != null ? ` · 🔥 ${r.kcal} ${strings.kcal}` : ""}
+                    {r.time} {strings.min}
+                    {r.kcal != null ? ` · ${r.kcal} ${strings.kcal}` : ""}
                     {r.protein != null ? ` · ${strings.plannerProteinG(r.protein)}` : ""}
                   </span>
                 </span>
