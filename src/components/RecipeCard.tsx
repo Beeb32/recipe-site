@@ -13,7 +13,7 @@ export function RecipeCard({ recipe, locale = "en" }: { recipe: RecipeCardData; 
       href={`/recipes/${recipe.slug}`}
       // Loading twenty recipe pages ahead of time keeps the server busy; the clicked one is what matters.
       prefetch={false}
-      className="group relative flex flex-coloverflow-hidden rounded-xl border border-black/10 dark:border-white/10 bg-card hover:border-accent transition-colors duration-200"
+      className="group relative flex flex-col overflow-hidden rounded-xl border border-black/10 dark:border-white/10 bg-card hover:border-accent transition-colors duration-200"
     >
       <div className="relative aspect-video overflow-hidden border-b border-black/10 dark:border-white/10">
         <DishMedia slug={recipe.slug} emoji={recipe.imageEmoji} tags={recipe.tags} title={recipe.title} />
