@@ -4,13 +4,16 @@ import type { Locale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import { DishMedia } from "@/components/DishMedia";
 import { Icon } from "@/components/Icons";
+import { CardPending } from "@/components/CardPending";
 
 export function RecipeCard({ recipe, locale = "en" }: { recipe: RecipeCardData; locale?: Locale }) {
   const strings = t(locale);
   return (
     <Link
       href={`/recipes/${recipe.slug}`}
-      className="group flex flex-col overflow-hidden rounded-xl border border-black/10 dark:border-white/10 bg-card hover:border-accent transition-colors duration-200"
+      // Loading twenty recipe pages ahead of time keeps the server busy; the clicked one is what matters.
+      prefetch={false}
+      className="group relative flex flex-coloverflow-hidden rounded-xl border border-black/10 dark:border-white/10 bg-card hover:border-accent transition-colors duration-200"
     >
       <div className="relative aspect-video overflow-hidden border-b border-black/10 dark:border-white/10">
         <DishMedia slug={recipe.slug} emoji={recipe.imageEmoji} tags={recipe.tags} title={recipe.title} />
@@ -35,6 +38,7 @@ export function RecipeCard({ recipe, locale = "en" }: { recipe: RecipeCardData; 
           </span>
         </div>
       </div>
+      <CardPending />
     </Link>
   );
 }
