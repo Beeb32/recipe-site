@@ -1,31 +1,34 @@
 import * as z from "zod";
 
+// The messages in these schemas are codes, not sentences: the form actions turn them into
+// text in the visitor's language (see authStrings in i18n.ts).
+
 export const SignupFormSchema = z.object({
-  name: z.string().min(2, { error: "Name must be at least 2 characters long." }).trim(),
-  email: z.email({ error: "Please enter a valid email." }).trim(),
+  name: z.string().min(2, { error: "nameShort" }).trim(),
+  email: z.email({ error: "emailInvalid" }).trim(),
   password: z
     .string()
-    .min(8, { error: "Password must be at least 8 characters long." })
-    .regex(/[a-zA-Z]/, { error: "Password must contain at least one letter." })
-    .regex(/[0-9]/, { error: "Password must contain at least one number." }),
+    .min(8, { error: "passwordShort" })
+    .regex(/[a-zA-Z]/, { error: "passwordLetter" })
+    .regex(/[0-9]/, { error: "passwordNumber" }),
 });
 
 export const LoginFormSchema = z.object({
-  email: z.email({ error: "Please enter a valid email." }).trim(),
-  password: z.string().min(1, { error: "Password is required." }),
+  email: z.email({ error: "emailInvalid" }).trim(),
+  password: z.string().min(1, { error: "passwordRequired" }),
 });
 
 export const ForgotPasswordFormSchema = z.object({
-  email: z.email({ error: "Please enter a valid email." }).trim(),
+  email: z.email({ error: "emailInvalid" }).trim(),
 });
 
 export const ResetPasswordFormSchema = z.object({
   token: z.string().min(1),
   password: z
     .string()
-    .min(8, { error: "Password must be at least 8 characters long." })
-    .regex(/[a-zA-Z]/, { error: "Password must contain at least one letter." })
-    .regex(/[0-9]/, { error: "Password must contain at least one number." }),
+    .min(8, { error: "passwordShort" })
+    .regex(/[a-zA-Z]/, { error: "passwordLetter" })
+    .regex(/[0-9]/, { error: "passwordNumber" }),
 });
 
 export type SignupFormState =
@@ -36,6 +39,8 @@ export type SignupFormState =
         password?: string[];
       };
       message?: string;
+      // What was typed (never the password), so the fields are not emptied after a mistake.
+      values?: { name?: string; email?: string };
     }
   | undefined;
 
@@ -46,6 +51,7 @@ export type LoginFormState =
         password?: string[];
       };
       message?: string;
+      values?: { email?: string };
     }
   | undefined;
 
@@ -55,6 +61,7 @@ export type ForgotPasswordFormState =
         email?: string[];
       };
       message?: string;
+      values?: { email?: string };
     }
   | undefined;
 

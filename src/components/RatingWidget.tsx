@@ -2,6 +2,7 @@ import Link from "next/link";
 import { rateRecipe } from "@/app/actions/reviews";
 import type { Locale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
+import { authHref } from "@/lib/safeNext";
 
 export function RatingWidget({
   recipeId,
@@ -54,7 +55,7 @@ export function RatingWidget({
           {userRating && <span className="text-xs opacity-60 ml-2">{strings.yourRating(userRating)}</span>}
         </form>
       ) : (
-        <Link href="/login" className="underline underline-offset-2 opacity-70 hover:opacity-100">
+        <Link href={authHref("/login", `/recipes/${recipeSlug}`)} prefetch={false} className="underline underline-offset-2 opacity-70 hover:opacity-100">
           {strings.logInToRate}
         </Link>
       )}

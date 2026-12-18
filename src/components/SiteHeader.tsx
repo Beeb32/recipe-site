@@ -4,6 +4,7 @@ import { logout } from "@/app/actions/auth";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import { LanguageToggle } from "@/components/LanguageToggle";
+import { AuthLinks } from "@/components/AuthLinks";
 import { Icon } from "@/components/Icons";
 
 export async function SiteHeader() {
@@ -38,14 +39,7 @@ export async function SiteHeader() {
               </form>
             </>
           ) : (
-            <>
-              <Link href="/login" className="hover:text-accent transition-colors whitespace-nowrap">
-                {strings.logIn}
-              </Link>
-              <Link href="/signup" className="rounded-lg bg-accent text-black px-3 sm:px-4 py-1.5 font-semibold whitespace-nowrap hover:brightness-110 transition">
-                {strings.signUp}
-              </Link>
-            </>
+            <AuthLinks logIn={strings.logIn} signUp={strings.signUp} />
           )}
         </nav>
       </div>

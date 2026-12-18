@@ -250,6 +250,143 @@ export function t(locale: Locale) {
   return strings[locale];
 }
 
+// Texts of the login, signup and password pages. Kept apart from `strings` because they are
+// handed to client components, so they hold plain text only (no functions).
+export type AuthStrings = {
+  loginTitle: string;
+  loginIntro: string;
+  signupTitle: string;
+  signupIntro: string;
+  email: string;
+  password: string;
+  name: string;
+  newPassword: string;
+  passwordHint: string;
+  forgotLink: string;
+  loginButton: string;
+  loggingIn: string;
+  noAccount: string;
+  signUpLink: string;
+  signupButton: string;
+  creating: string;
+  haveAccount: string;
+  logInLink: string;
+  forgotTitle: string;
+  forgotIntro: string;
+  sendLink: string;
+  sending: string;
+  backToLogin: string;
+  resetTitle: string;
+  saveNew: string;
+  saving: string;
+  requestNew: string;
+  missingToken: string;
+  // Messages for the error codes in definitions.ts and the form actions.
+  nameShort: string;
+  emailInvalid: string;
+  passwordShort: string;
+  passwordLetter: string;
+  passwordNumber: string;
+  passwordRequired: string;
+  invalidLogin: string;
+  emailTaken: string;
+  resetSent: string;
+  resetInvalid: string;
+};
+
+const authStrings: Record<Locale, AuthStrings> = {
+  en: {
+    loginTitle: "Log in",
+    loginIntro: "Welcome back.",
+    signupTitle: "Create your account",
+    signupIntro: "Save the recipes you love and rate the dishes you cook.",
+    email: "Email",
+    password: "Password",
+    name: "Name",
+    newPassword: "New password",
+    passwordHint: "At least 8 characters, with a letter and a number.",
+    forgotLink: "Forgot password?",
+    loginButton: "Log in",
+    loggingIn: "Logging in...",
+    noAccount: "Don't have an account?",
+    signUpLink: "Sign up",
+    signupButton: "Sign up",
+    creating: "Creating account...",
+    haveAccount: "Already have an account?",
+    logInLink: "Log in",
+    forgotTitle: "Reset your password",
+    forgotIntro: "Enter your email and we'll send you a link to choose a new password.",
+    sendLink: "Send reset link",
+    sending: "Sending...",
+    backToLogin: "Back to log in",
+    resetTitle: "Choose a new password",
+    saveNew: "Save new password",
+    saving: "Saving...",
+    requestNew: "Request a new link",
+    missingToken: "This reset link is missing its token. Please request a new one.",
+    nameShort: "Name must be at least 2 characters long.",
+    emailInvalid: "Please enter a valid email.",
+    passwordShort: "Password must be at least 8 characters long.",
+    passwordLetter: "Password must contain at least one letter (a-z).",
+    passwordNumber: "Password must contain at least one number.",
+    passwordRequired: "Password is required.",
+    invalidLogin: "Invalid email or password.",
+    emailTaken: "An account with this email already exists.",
+    resetSent: "If an account exists for that email, a reset link is on its way.",
+    resetInvalid: "This reset link is invalid or has expired. Please request a new one.",
+  },
+  bg: {
+    loginTitle: "Вход",
+    loginIntro: "Радваме се да те видим пак.",
+    signupTitle: "Създай профил",
+    signupIntro: "Запазвай любимите си рецепти и оценявай ястията, които готвиш.",
+    email: "Имейл",
+    password: "Парола",
+    name: "Име",
+    newPassword: "Нова парола",
+    passwordHint: "Поне 8 знака, с буква (a-z) и цифра.",
+    forgotLink: "Забравена парола?",
+    loginButton: "Влез",
+    loggingIn: "Влизане...",
+    noAccount: "Нямаш профил?",
+    signUpLink: "Регистрирай се",
+    signupButton: "Създай профил",
+    creating: "Създаване на профила...",
+    haveAccount: "Вече имаш профил?",
+    logInLink: "Влез",
+    forgotTitle: "Забравена парола",
+    forgotIntro: "Въведи имейла си и ще ти изпратим линк, с който да избереш нова парола.",
+    sendLink: "Изпрати линк",
+    sending: "Изпращане...",
+    backToLogin: "Назад към входа",
+    resetTitle: "Избери нова парола",
+    saveNew: "Запази паролата",
+    saving: "Запазване...",
+    requestNew: "Поискай нов линк",
+    missingToken: "В този линк липсва ключът за промяна. Поискай нов.",
+    nameShort: "Името трябва да е поне 2 знака.",
+    emailInvalid: "Въведи валиден имейл.",
+    passwordShort: "Паролата трябва да е поне 8 знака.",
+    passwordLetter: "Паролата трябва да съдържа поне една буква (a-z).",
+    passwordNumber: "Паролата трябва да съдържа поне една цифра.",
+    passwordRequired: "Въведи парола.",
+    invalidLogin: "Грешен имейл или парола.",
+    emailTaken: "Вече има профил с този имейл.",
+    resetSent: "Ако има профил с този имейл, изпратихме линк за нова парола.",
+    resetInvalid: "Този линк е невалиден или е изтекъл. Поискай нов.",
+  },
+};
+
+export function tAuth(locale: Locale): AuthStrings {
+  return authStrings[locale];
+}
+
+// Turns the error codes from the form schemas into text; anything unknown is shown as it is.
+export function authError(locale: Locale, code: string): string {
+  const messages: Record<string, string> = authStrings[locale];
+  return messages[code] ?? code;
+}
+
 // Recipe tags are stored as fixed lowercase English words (matched against
 // in RecipeBrowser's filter logic) - only their displayed label changes
 // with locale.

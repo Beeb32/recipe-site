@@ -7,6 +7,9 @@ import { prisma } from "@/lib/prisma";
 import { createSession, deleteSession } from "@/lib/session";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { SITE_URL } from "@/lib/site";
+import { getLocale, type Locale } from "@/lib/locale";
+import { authError } from "@/lib/i18n";
+import { safeNext } from "@/lib/safeNext";
 import {
   SignupFormSchema,
   LoginFormSchema,
@@ -24,7 +27,20 @@ function hashToken(token: string) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
+function typed(formData: FormData, field: string) {
+  const value = formData.get(field);
+  return typeof value === "string" ? value : "";
+}
+
+// The schemas give back error codes; show them in the visitor's language.
+function translateErrors(locale: Locale, fieldErrors: Record<string, string[] | undefined>) {
+  return Object.fromEntries(
+    Object.entries(fieldErrors).map(([field, codes]) => [field, codes?.map((code) => authError(locale, code))]),
+  );
+}
+
 export async function signup(state: SignupFormState, formData: FormData): Promise<SignupFormState> {
+  const locale = await getLocale();
   const validatedFields = SignupFormSchema.safeParse({
     name: formData.get("name"),
     email: formData.get("email"),
@@ -32,14 +48,17 @@ export async function signup(state: SignupFormState, formData: FormData): Promis
   });
 
   if (!validatedFields.success) {
-    return { errors: validatedFields.error.flatten().fieldErrors };
+    return {
+      errors: translateErrors(locale, validatedFields.error.flatten().fieldErrors),
+      values: { name: typed(formData, "name"), email: typed(formData, "email") },
+    };
   }
 
   const { name, email, password } = validatedFields.data;
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    return { errors: { email: ["An account with this email already exists."] } };
+    return { errors: { email: [authError(locale, "emailTaken")] }, values: { name, email } };
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
@@ -49,17 +68,21 @@ export async function signup(state: SignupFormState, formData: FormData): Promis
   });
 
   await createSession(user.id);
-  redirect("/");
+  redirect(safeNext(formData.get("next")));
 }
 
 export async function login(state: LoginFormState, formData: FormData): Promise<LoginFormState> {
+  const locale = await getLocale();
   const validatedFields = LoginFormSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
   });
 
   if (!validatedFields.success) {
-    return { errors: validatedFields.error.flatten().fieldErrors };
+    return {
+      errors: translateErrors(locale, validatedFields.error.flatten().fieldErrors),
+      values: { email: typed(formData, "email") },
+    };
   }
 
   const { email, password } = validatedFields.data;
@@ -67,7 +90,7 @@ export async function login(state: LoginFormState, formData: FormData): Promise<
   const user = await prisma.user.findUnique({ where: { email } });
   // Deliberately the same generic message for "no such user" and "wrong
   // password" - distinguishing them lets an attacker enumerate valid emails.
-  const invalidMessage = { message: "Invalid email or password." };
+  const invalidMessage = { message: authError(locale, "invalidLogin"), values: { email } };
   if (!user) {
     return invalidMessage;
   }
@@ -78,25 +101,29 @@ export async function login(state: LoginFormState, formData: FormData): Promise<
   }
 
   await createSession(user.id);
-  redirect("/");
+  redirect(safeNext(formData.get("next")));
 }
 
 export async function requestPasswordReset(
   state: ForgotPasswordFormState,
   formData: FormData,
 ): Promise<ForgotPasswordFormState> {
+  const locale = await getLocale();
   const validatedFields = ForgotPasswordFormSchema.safeParse({
     email: formData.get("email"),
   });
 
   if (!validatedFields.success) {
-    return { errors: validatedFields.error.flatten().fieldErrors };
+    return {
+      errors: translateErrors(locale, validatedFields.error.flatten().fieldErrors),
+      values: { email: typed(formData, "email") },
+    };
   }
 
   const { email } = validatedFields.data;
   // Same message whether or not the account exists - otherwise this form
   // becomes a way to check which emails are registered.
-  const confirmation = { message: "If an account exists for that email, a reset link is on its way." };
+  const confirmation = { message: authError(locale, "resetSent") };
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {
@@ -125,13 +152,14 @@ export async function resetPassword(
   state: ResetPasswordFormState,
   formData: FormData,
 ): Promise<ResetPasswordFormState> {
+  const locale = await getLocale();
   const validatedFields = ResetPasswordFormSchema.safeParse({
     token: formData.get("token"),
     password: formData.get("password"),
   });
 
   if (!validatedFields.success) {
-    return { errors: validatedFields.error.flatten().fieldErrors };
+    return { errors: translateErrors(locale, validatedFields.error.flatten().fieldErrors) };
   }
 
   const { token, password } = validatedFields.data;
@@ -141,7 +169,7 @@ export async function resetPassword(
   });
 
   if (!resetToken || resetToken.expiresAt < new Date()) {
-    return { message: "This reset link is invalid or has expired. Please request a new one." };
+    return { message: authError(locale, "resetInvalid") };
   }
 
   const passwordHash = await bcrypt.hash(password, 10);

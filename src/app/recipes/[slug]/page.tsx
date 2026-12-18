@@ -16,6 +16,7 @@ import { getRatingSummary, getUserRating, getComments } from "@/lib/reviews";
 import { getLocale } from "@/lib/locale";
 import { t, tagLabel } from "@/lib/i18n";
 import { RatingWidget } from "@/components/RatingWidget";
+import { authHref } from "@/lib/safeNext";
 import { CommentSection } from "@/components/CommentSection";
 import { SITE_URL } from "@/lib/site";
 
@@ -154,7 +155,7 @@ export default async function RecipePage({
                 </button>
               </form>
             ) : (
-              <Link href="/login" title={strings.logInToSave} className={`${actionButton} border-black/10 dark:border-white/12`}>
+              <Link href={authHref("/login", `/recipes/${recipe.slug}`)} prefetch={false} title={strings.logInToSave} className={`${actionButton} border-black/10 dark:border-white/12`}>
                 <Icon name="heart" size={15} />
                 {strings.save}
               </Link>
