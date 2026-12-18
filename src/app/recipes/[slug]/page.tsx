@@ -139,12 +139,6 @@ export default async function RecipePage({
           <Icon name="people" />
           {recipe.servings} {strings.servings}
         </span>
-        {recipe.nutrition && (
-          <span title={strings.nutritionEstimated} className="flex items-center gap-1.5">
-            <Icon name="flame" />
-            {recipe.nutrition.caloriesPerServing} {strings.kcal}
-          </span>
-        )}
         <RecipeActions
           rateLabel={ratingSummary.count > 0 ? `${ratingSummary.average.toFixed(1)} (${ratingSummary.count})` : strings.rate}
           save={
@@ -188,7 +182,7 @@ export default async function RecipePage({
         ))}
       </ul>
 
-      <div className={`group relative overflow-hidden rounded-xl border border-black/10 dark:border-white/10 mt-5 ${recipeImageSrc(recipe.slug, "hero") ? "aspect-[16/10] sm:aspect-[2/1]" : "h-36 sm:h-40"}`}>
+      <div className={`group relative overflow-hidden rounded-xl border border-black/10 dark:border-white/10 mt-5 ${recipeImageSrc(recipe.slug, "hero") ? "aspect-[16/10] sm:aspect-[2/1]" : "h-24 sm:h-28"}`}>
         <DishMedia slug={recipe.slug} emoji={recipe.imageEmoji} tags={recipe.tags} title={recipe.title} kind="hero" priority sizes="(min-width: 768px) 768px, 100vw" />
       </div>
 

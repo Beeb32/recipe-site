@@ -38,7 +38,7 @@ export function DishMedia({
   }
   return (
     <div aria-hidden className="absolute inset-0 flex items-center justify-center bg-tile text-accent">
-      <DishIcon emoji={emoji} slug={slug} tags={tags} className={`opacity-85 ${kind === "hero" ? "h-24 w-24" : "h-[72px] w-[72px]"}`} />
+      <DishIcon emoji={emoji} slug={slug} tags={tags} className={`opacity-85 ${kind === "hero" ? "h-16 w-16" : "h-[72px] w-[72px]"}`} />
     </div>
   );
 }
