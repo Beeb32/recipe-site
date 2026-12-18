@@ -15,6 +15,8 @@ const QUICK_TIME = 30;
 const QUICK_CALORIES = 450;
 const QUICK_PROTEIN = 25;
 const TAG_PREVIEW_COUNT = 14;
+// Recipes listed at first, and added by each click on "Show more recipes".
+const PAGE_SIZE = 20;
 
 const chip = (on: boolean) =>
   `rounded-lg border px-3 py-1.5 text-[13px] transition-colors ${
@@ -126,7 +128,13 @@ export function RecipeBrowser({
     () => [...recipes].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
     [recipes],
   );
-  const displayed = hasActiveFilters ? filtered : newestFirst.slice(0, 20);
+  const source = hasActiveFilters ? filtered : newestFirst;
+  // The count belongs to the search/filter it was raised for, so a new search starts again from the first page.
+  const filterKey = [termsKey, activeTag, maxTime, maxCalories, minProtein].join("|");
+  const [extra, setExtra] = useState({ key: filterKey, count: PAGE_SIZE });
+  if (extra.key !== filterKey) setExtra({ key: filterKey, count: PAGE_SIZE });
+  const shown = extra.key === filterKey ? extra.count : PAGE_SIZE;
+  const displayed = source.slice(0, shown);
 
   function addTerm() {
     if (pending && !terms.includes(pending)) setTerms((prev) => [...prev, pending]);
@@ -336,6 +344,18 @@ export function RecipeBrowser({
             {displayed.map((recipe) => (
               <RecipeCard key={recipe.id} recipe={recipe} locale={locale} />
             ))}
+          </div>
+        )}
+
+        {source.length > shown && (
+          <div className="mt-8 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setExtra({ key: filterKey, count: shown + PAGE_SIZE })}
+              className="rounded-lg border border-black/10 dark:border-white/12 px-6 py-3 text-sm font-semibold opacity-80 hover:border-accent hover:opacity-100 transition-colors"
+            >
+              {strings.showMoreRecipes} ({source.length - shown})
+            </button>
           </div>
         )}
       </div>
