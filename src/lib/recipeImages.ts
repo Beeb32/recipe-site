@@ -6,16 +6,20 @@
 // To add a picture: put the three files in public/recipe-images/ and add the slug below
 // (the helper script tools/add-recipe-image.mjs does both).
 export const RECIPES_WITH_IMAGES: ReadonlySet<string> = new Set<string>([
+  "aji-de-gallina",
   "bacalhau-a-bras",
   "banh-xeo",
   "blini",
   "bouillabaisse",
   "chakapuli",
+  "chole-bhature",
   "colcannon",
   "croque-monsieur",
+  "farikal",
   "ful-medames",
   "ghormeh-sabzi",
   "gigantes-plaki",
+  "gravlax",
   "idli-sambar",
   "imam-bayildi",
   "kasespatzle",
@@ -23,6 +27,7 @@ export const RECIPES_WITH_IMAGES: ReadonlySet<string> = new Set<string>([
   "kotlet-schabowy",
   "kuku-sabzi",
   "langos",
+  "lumpia-shanghai",
   "mango-sticky-rice",
   "nasi-lemak",
   "olivier-salad",
@@ -38,6 +43,11 @@ export const RECIPES_WITH_IMAGES: ReadonlySet<string> = new Set<string>([
   "sauerbraten",
   "scotch-eggs",
   "shiro-wat",
+  "sisig",
+  "southern-fried-chicken",
+  "swedish-meatballs",
+  "trinidad-chicken-pelau",
+  "trinidad-doubles",
 ]);
 
 export type RecipeImageKind = "card" | "hero" | "icon";
