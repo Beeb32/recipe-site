@@ -10,6 +10,9 @@ export type PlanRecipe = {
   emoji: string;
   kcal: number | null;
   protein: number | null;
+  // Per serving, like kcal and protein (null = not estimated).
+  carbs: number | null;
+  fat: number | null;
   time: number;
   servings: number;
   tags: string[];
@@ -219,6 +222,8 @@ export function slotRecipes(plan: Plan, bySlug: Map<string, PlanRecipe>, key: st
 export function dayTotals(plan: Plan, bySlug: Map<string, PlanRecipe>, day: number) {
   let kcal = 0;
   let protein = 0;
+  let carbs = 0;
+  let fat = 0;
   let meals = 0;
   let dishes = 0;
   for (const meal of MEALS) {
@@ -229,14 +234,18 @@ export function dayTotals(plan: Plan, bySlug: Map<string, PlanRecipe>, day: numb
       dishes++;
       kcal += r.kcal ?? 0;
       protein += r.protein ?? 0;
+      carbs += r.carbs ?? 0;
+      fat += r.fat ?? 0;
     }
   }
-  return { kcal: Math.round(kcal), protein: Math.round(protein), meals, dishes };
+  return { kcal: Math.round(kcal), protein: Math.round(protein), carbs: Math.round(carbs), fat: Math.round(fat), meals, dishes };
 }
 
 export function weekTotals(plan: Plan, bySlug: Map<string, PlanRecipe>) {
   let kcal = 0;
   let protein = 0;
+  let carbs = 0;
+  let fat = 0;
   let meals = 0;
   let dishes = 0;
   let days = 0;
@@ -245,16 +254,22 @@ export function weekTotals(plan: Plan, bySlug: Map<string, PlanRecipe>) {
     if (t.meals > 0) days++;
     kcal += t.kcal;
     protein += t.protein;
+    carbs += t.carbs;
+    fat += t.fat;
     meals += t.meals;
     dishes += t.dishes;
   }
   return {
     kcal,
     protein,
+    carbs,
+    fat,
     meals,
     dishes,
     avgKcal: days ? Math.round(kcal / days) : 0,
     avgProtein: days ? Math.round(protein / days) : 0,
+    avgCarbs: days ? Math.round(carbs / days) : 0,
+    avgFat: days ? Math.round(fat / days) : 0,
   };
 }
 

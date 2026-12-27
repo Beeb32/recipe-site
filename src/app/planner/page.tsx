@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getAllRecipesLight, getServingGrams } from "@/lib/recipes";
+import { getAllRecipesLight, getPlannerExtras } from "@/lib/recipes";
 import { getLocale } from "@/lib/locale";
 import { getCurrentUser } from "@/lib/dal";
 import { getFavoriteRecipesForUser } from "@/lib/favorites";
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default async function PlannerPage() {
   const locale = await getLocale();
   const strings = t(locale);
-  const [recipes, user, grams] = await Promise.all([getAllRecipesLight(locale), getCurrentUser(), getServingGrams()]);
+  const [recipes, user, extras] = await Promise.all([getAllRecipesLight(locale), getCurrentUser(), getPlannerExtras()]);
   const favorites = user ? await getFavoriteRecipesForUser(user.id, locale) : [];
 
   // Only what the planner needs (no descriptions) to keep the page light.
@@ -28,7 +28,9 @@ export default async function PlannerPage() {
     time: r.cookTimeMinutes,
     servings: r.servings,
     tags: r.tags,
-    grams: grams[r.slug] ?? null,
+    carbs: extras[r.slug]?.carbs ?? null,
+    fat: extras[r.slug]?.fat ?? null,
+    grams: extras[r.slug]?.grams ?? null,
   }));
 
   return (

@@ -301,33 +301,36 @@ export async function searchRecipesByIngredients(tags: string[]): Promise<{ slug
   return results;
 }
 
-// Estimated grams of ONE serving, per recipe slug (see servingWeight.ts - there is no weight in the database, so this
-// is worked out from the ingredient lists). Always computed from the original English lines, so one cache entry
-// serves every language.
-export const getServingGrams = unstable_cache(
-  async (): Promise<Record<string, number>> => {
+// What the meal planner needs on top of the recipe cards, per recipe slug: carbs and fat per serving, and the
+// estimated grams of ONE serving (see servingWeight.ts - there is no weight in the database, so this is worked out
+// from the ingredient lists). Always computed from the original English lines, so one cache entry serves every language.
+export type PlannerExtras = { grams: number | null; carbs: number | null; fat: number | null };
+
+export const getPlannerExtras = unstable_cache(
+  async (): Promise<Record<string, PlannerExtras>> => {
     const rows = await prisma.recipe.findMany({
       where: visible,
       select: {
         slug: true,
         servings: true,
         tags: true,
+        carbsG: true,
+        fatG: true,
         recipeIngredients: {
           orderBy: { position: "asc" },
           select: { displayText: true, ingredient: { select: { name: true } } },
         },
       },
     });
-    const out: Record<string, number> = {};
+    const out: Record<string, PlannerExtras> = {};
     for (const r of rows) {
       const lines = r.recipeIngredients.map((ri) => ({ text: ri.displayText, name: ri.ingredient.name }));
       const isSoup = dishKind({ slug: r.slug, tags: parseJsonArray(r.tags) }) === "soup";
-      const grams = estimateServingGrams(lines, r.servings, isSoup);
-      if (grams !== null) out[r.slug] = grams;
+      out[r.slug] = { grams: estimateServingGrams(lines, r.servings, isSoup), carbs: r.carbsG, fat: r.fatG };
     }
     return out;
   },
-  ["getServingGrams"],
+  ["getPlannerExtras"],
   { revalidate: 300 },
 );
 

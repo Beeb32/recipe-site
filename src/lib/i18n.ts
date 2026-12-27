@@ -124,7 +124,8 @@ const strings = {
     plannerKind: { soup: "Soups", salad: "Salads", main: "Mains", dessert: "Desserts" } as Record<string, string>,
     plannerToday: "Today",
     plannerAmountsNote: "Amounts follow the servings planned for each dish.",
-    plannerNutritionNote: "Calories and protein are for one serving.",
+    plannerNutritionNote: "Calories, protein, carbs and fat are for one serving.",
+    plannerGrams: (n: number) => `${n} g`,
     plannerWeightNote: "Serving weights (≈) are estimated from the ingredients, so treat them as a rough guide.",
     plannerGramsPerServing: (g: number) => `≈\u00a0${g}\u00a0g per\u00a0serving`,
     plannerGramsShort: (g: number) => `≈\u00a0${g}\u00a0g`,
@@ -132,7 +133,8 @@ const strings = {
     plannerDefaultPortions: "Default servings",
     plannerServingsCount: (n: number) => (n === 1 ? "1 serving" : `${n} servings`),
     plannerPlanned: (n: number) => `${n} of 21 meals planned`,
-    plannerAverage: (kcal: number, protein: number) => `Daily average: ${kcal} kcal, ${protein} g protein`,
+    plannerAverage: (kcal: number, protein: number, carbs: number, fat: number) =>
+      `Daily average: ${kcal} kcal, ${protein} g protein, ${carbs} g carbs, ${fat} g fat`,
     plannerFavorites: "Favorites",
   },
   bg: {
@@ -255,7 +257,8 @@ const strings = {
     plannerKind: { soup: "Супи", salad: "Салати", main: "Основни", dessert: "Десерти" } as Record<string, string>,
     plannerToday: "Днес",
     plannerAmountsNote: "Количествата следват порциите, планирани за всяко ястие.",
-    plannerNutritionNote: "Калориите и протеинът са за една порция.",
+    plannerNutritionNote: "Калориите, протеинът, въглехидратите и мазнините са за една порция.",
+    plannerGrams: (n: number) => `${n} г`,
     plannerWeightNote: "Грамажът на порцията (≈) е приблизителна оценка по съставките, затова го приемай за ориентир.",
     plannerGramsPerServing: (g: number) => `≈\u00a0${g}\u00a0г на\u00a0порция`,
     plannerGramsShort: (g: number) => `≈\u00a0${g}\u00a0г`,
@@ -263,7 +266,8 @@ const strings = {
     plannerDefaultPortions: "Порции по подразбиране",
     plannerServingsCount: (n: number) => (n === 1 ? "1 порция" : `${n} порции`),
     plannerPlanned: (n: number) => `${n} от 21 планирани хранения`,
-    plannerAverage: (kcal: number, protein: number) => `Средно на ден: ${kcal} kcal, ${protein} г протеин`,
+    plannerAverage: (kcal: number, protein: number, carbs: number, fat: number) =>
+      `Средно на ден: ${kcal} kcal, ${protein} г протеин, ${carbs} г въглехидрати, ${fat} г мазнини`,
     plannerFavorites: "Любими",
   },
 } as const;

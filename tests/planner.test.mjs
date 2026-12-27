@@ -97,8 +97,8 @@ test("formatNumber", () => {
   assert.equal(formatNumber(2.67), "2 2/3");
 });
 
-function recipe(slug, tags, kcal, protein = 20) {
-  return { slug, title: slug, emoji: "x", kcal, protein, time: 30, servings: 4, tags };
+function recipe(slug, tags, kcal, protein = 20, carbs = 30, fat = 10) {
+  return { slug, title: slug, emoji: "x", kcal, protein, carbs, fat, grams: null, time: 30, servings: 4, tags };
 }
 
 // plans are { slot: [{ slug, servings? }] }: `mk` builds one from plain slug lists, `slugs` reads one back
@@ -198,15 +198,21 @@ test("moving and swapping dishes", () => {
 });
 
 test("totals and shopping counts add up every dish of a meal", () => {
-  const recipes = [recipe("soup", ["lunch"], 200, 10), recipe("salad", ["lunch"], 150, 5), recipe("main", ["lunch"], 500, 30), recipe("gone", ["lunch"], 999, 99)];
+  const recipes = [recipe("soup", ["lunch"], 200, 10, 20, 6), recipe("salad", ["lunch"], 150, 5, 12, 9), recipe("main", ["lunch"], 500, 30, 45, 22), recipe("gone", ["lunch"], 999, 99, 99, 99)];
   const bySlug = new Map(recipes.filter((r) => r.slug !== "gone").map((r) => [r.slug, r]));
   const plan = mk({ [slotKey(0, "lunch")]: ["soup", "salad", "main", "gone"], [slotKey(0, "dinner")]: ["main"], [slotKey(1, "lunch")]: ["salad"] });
-  assert.deepEqual(dayTotals(plan, bySlug, 0), { kcal: 1350, protein: 75, meals: 2, dishes: 4 }); // "gone" is not in the catalogue any more
-  assert.deepEqual(dayTotals(plan, bySlug, 2), { kcal: 0, protein: 0, meals: 0, dishes: 0 });
+  // 200 + 150 + 500 + 500 kcal; carbs 20 + 12 + 45 + 45; fat 6 + 9 + 22 + 22 ("gone" is not in the catalogue any more)
+  assert.deepEqual(dayTotals(plan, bySlug, 0), { kcal: 1350, protein: 75, carbs: 122, fat: 59, meals: 2, dishes: 4 });
+  assert.deepEqual(dayTotals(plan, bySlug, 2), { kcal: 0, protein: 0, carbs: 0, fat: 0, meals: 0, dishes: 0 });
+  // a recipe without carb/fat estimates adds nothing instead of breaking the sum
+  assert.deepEqual(dayTotals(mk({ [slotKey(0, "lunch")]: ["x"] }), new Map([["x", { ...recipe("x", [], 100), carbs: null, fat: null }]]), 0), { kcal: 100, protein: 20, carbs: 0, fat: 0, meals: 1, dishes: 1 });
   const week = weekTotals(plan, bySlug);
   assert.equal(week.meals, 3);
   assert.equal(week.dishes, 5);
   assert.equal(week.kcal, 1500);
+  assert.equal(week.carbs, 122 + 12);
+  assert.equal(week.fat, 59 + 9);
+  assert.deepEqual([week.avgCarbs, week.avgFat], [67, 34]); // over the 2 days that have something planned
   assert.deepEqual(slugCounts(plan, bySlug), { soup: 1, salad: 2, main: 2 });
 });
 

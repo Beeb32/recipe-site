@@ -337,6 +337,16 @@ function Planner({
           </div>
           <Bar value={tt.protein} goal={goal.protein} warn={false} />
         </div>
+        <div className="space-y-0.5 opacity-80">
+          <div className="flex justify-between gap-1">
+            <span>{strings.carbs}</span>
+            <span className="font-medium">{strings.plannerGrams(tt.carbs)}</span>
+          </div>
+          <div className="flex justify-between gap-1">
+            <span>{strings.fat}</span>
+            <span className="font-medium">{strings.plannerGrams(tt.fat)}</span>
+          </div>
+        </div>
       </div>
     );
   };
@@ -454,7 +464,7 @@ function Planner({
         </div>
         <div>
           {strings.plannerPlanned(planned)}
-          {totals.meals > 0 ? ` · ${strings.plannerAverage(totals.avgKcal, totals.avgProtein)}` : ""}
+          {totals.meals > 0 ? ` · ${strings.plannerAverage(totals.avgKcal, totals.avgProtein, totals.avgCarbs, totals.avgFat)}` : ""}
         </div>
       </div>
 
