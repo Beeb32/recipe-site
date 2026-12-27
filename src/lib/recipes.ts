@@ -6,6 +6,10 @@ import type { Locale } from "@/lib/locale";
 import { ingredientNameMatches } from "@/lib/ingredientMatch";
 import { dishKind } from "@/lib/planner";
 import { estimateServingGrams } from "@/lib/servingWeight";
+import { HIDDEN_RECIPE_SLUGS, isHiddenRecipe } from "@/lib/hiddenRecipes";
+
+// Every list below skips the recipes in hiddenRecipes.ts.
+const visible = { slug: { notIn: HIDDEN_RECIPE_SLUGS } };
 
 export type IngredientEntry = {
   name: string;
@@ -75,6 +79,7 @@ function parseJsonArray(raw: string): string[] {
 export const getAllRecipes = unstable_cache(
   async (locale: Locale = "en"): Promise<RecipeSummary[]> => {
     const recipes = await prisma.recipe.findMany({
+      where: visible,
       orderBy: { title: "asc" },
       include: {
         recipeIngredients: { include: { ingredient: true } },
@@ -114,6 +119,7 @@ export const getAllRecipes = unstable_cache(
 export const getAllRecipesLight = unstable_cache(
   async (locale: Locale = "en"): Promise<RecipeCardData[]> => {
     const recipes = await prisma.recipe.findMany({
+      where: visible,
       orderBy: { title: "asc" },
       include: {
         translations: { where: { locale } },
@@ -147,6 +153,7 @@ export const getRecipeBySlug = cache(async function getRecipeBySlug(
   slug: string,
   locale: Locale = "en"
 ): Promise<RecipeDetail | null> {
+  if (isHiddenRecipe(slug)) return null;
   const r = await prisma.recipe.findUnique({
     where: { slug },
     include: {
@@ -207,6 +214,7 @@ export const getRecipeBySlug = cache(async function getRecipeBySlug(
 // translations for every recipe just to list URLs.
 export async function getAllRecipeSlugs(): Promise<{ slug: string; createdAt: Date }[]> {
   return prisma.recipe.findMany({
+    where: visible,
     select: { slug: true, createdAt: true },
     orderBy: { slug: "asc" },
   });
@@ -214,7 +222,7 @@ export async function getAllRecipeSlugs(): Promise<{ slug: string; createdAt: Da
 
 export const getAllTags = unstable_cache(
   async (): Promise<string[]> => {
-    const recipes = await prisma.recipe.findMany({ select: { tags: true } });
+    const recipes = await prisma.recipe.findMany({ where: visible, select: { tags: true } });
     const tagSet = new Set<string>();
     for (const r of recipes) {
       for (const tag of parseJsonArray(r.tags)) tagSet.add(tag);
@@ -241,6 +249,7 @@ export async function getAllIngredientNames(): Promise<string[]> {
 const getIngredientIndex = unstable_cache(
   async (): Promise<{ slug: string; ingredientEntries: IngredientEntry[] }[]> => {
     const recipes = await prisma.recipe.findMany({
+      where: visible,
       select: {
         slug: true,
         recipeIngredients: { select: { quantity: true, ingredient: { select: { name: true } } } },
@@ -298,6 +307,7 @@ export async function searchRecipesByIngredients(tags: string[]): Promise<{ slug
 export const getServingGrams = unstable_cache(
   async (): Promise<Record<string, number>> => {
     const rows = await prisma.recipe.findMany({
+      where: visible,
       select: {
         slug: true,
         servings: true,
@@ -327,9 +337,10 @@ export async function getIngredientLinesForSlugs(
   slugs: string[],
   locale: Locale = "en",
 ): Promise<{ slug: string; title: string; servings: number; lines: { text: string; name: string }[] }[]> {
-  if (slugs.length === 0) return [];
+  const wanted = slugs.filter((s) => !isHiddenRecipe(s));
+  if (wanted.length === 0) return [];
   const rows = await prisma.recipe.findMany({
-    where: { slug: { in: slugs } },
+    where: { slug: { in: wanted } },
     select: {
       slug: true,
       title: true,

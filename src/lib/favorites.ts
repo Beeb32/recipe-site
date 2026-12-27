@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { RecipeSummary } from "@/lib/recipes";
 import type { Locale } from "@/lib/locale";
+import { HIDDEN_RECIPE_SLUGS } from "@/lib/hiddenRecipes";
 
 function parseTags(raw: string): string[] {
   return JSON.parse(raw) as string[];
@@ -19,7 +20,7 @@ export async function getFavoriteRecipesForUser(
   locale: Locale = "en",
 ): Promise<RecipeSummary[]> {
   const favorites = await prisma.favorite.findMany({
-    where: { userId },
+    where: { userId, recipe: { slug: { notIn: HIDDEN_RECIPE_SLUGS } } },
     include: {
       recipe: {
         include: {
