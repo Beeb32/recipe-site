@@ -152,7 +152,7 @@ export function scaleLine(text: string, factor: number): string {
   // "1 lb (450 g) ..." - scale the bracketed metric amount too, but not a can size like "1 (14 oz) can".
   const unit = rest.match(/^\s*([A-Za-zА-Яа-я.]+)/);
   if (unit && MEASURES.has(unit[1].toLowerCase())) {
-    rest = rest.replace(/\((\s*(?:about |around |около )?)(\d+(?:[.,]\d+)?)(\s*(?:g|kg|ml|l|oz|lb|г|кг|мл|л)\b)/, (_all, pre, n, post) => {
+    rest = rest.replace(/\((\s*(?:about |around |около )?)(\d+(?:[.,]\d+)?)(\s*(?:g|kg|ml|l|oz|lb|г|кг|мл|л)(?![A-Za-zА-Яа-я]))/, (_all, pre, n, post) => {
       const v = Number(String(n).replace(",", ".")) * factor;
       return `(${pre}${v >= 100 ? Math.round(v / 5) * 5 : v >= 20 ? Math.round(v) : formatAmount(v)}${post}`;
     });

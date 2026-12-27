@@ -4,6 +4,8 @@ import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import type { Locale } from "@/lib/locale";
 import { ingredientNameMatches } from "@/lib/ingredientMatch";
+import { dishKind } from "@/lib/planner";
+import { estimateServingGrams } from "@/lib/servingWeight";
 
 export type IngredientEntry = {
   name: string;
@@ -289,6 +291,35 @@ export async function searchRecipesByIngredients(tags: string[]): Promise<{ slug
   }
   return results;
 }
+
+// Estimated grams of ONE serving, per recipe slug (see servingWeight.ts - there is no weight in the database, so this
+// is worked out from the ingredient lists). Always computed from the original English lines, so one cache entry
+// serves every language.
+export const getServingGrams = unstable_cache(
+  async (): Promise<Record<string, number>> => {
+    const rows = await prisma.recipe.findMany({
+      select: {
+        slug: true,
+        servings: true,
+        tags: true,
+        recipeIngredients: {
+          orderBy: { position: "asc" },
+          select: { displayText: true, ingredient: { select: { name: true } } },
+        },
+      },
+    });
+    const out: Record<string, number> = {};
+    for (const r of rows) {
+      const lines = r.recipeIngredients.map((ri) => ({ text: ri.displayText, name: ri.ingredient.name }));
+      const isSoup = dishKind({ slug: r.slug, tags: parseJsonArray(r.tags) }) === "soup";
+      const grams = estimateServingGrams(lines, r.servings, isSoup);
+      if (grams !== null) out[r.slug] = grams;
+    }
+    return out;
+  },
+  ["getServingGrams"],
+  { revalidate: 300 },
+);
 
 // Ingredient lines (localized text + canonical ingredient name) for a handful of recipes at once - what the
 // meal planner's shopping list is built from.

@@ -7,32 +7,56 @@ import { t } from "@/lib/i18n";
 import { DishIcon } from "@/components/DishIcon";
 import {
   DEFAULT_GOAL,
+  DEFAULT_PORTIONS,
+  MAX_PER_SLOT,
   MEALS,
+  addDish,
+  cleanServings,
   dayDate,
   dayTotals,
+  dishServings,
+  moveDish,
+  normalizePlan,
+  removeDish,
+  replaceDish,
+  setDishServings,
   shiftWeek,
+  shoppingFactors,
   slotKey,
   slugCounts,
   suggestPlan,
+  swapDishes,
   toKey,
   weekKeyFor,
   weekTotals,
+  type DishRef,
   type Goal,
   type Meal,
   type Plan,
   type PlanRecipe,
 } from "@/lib/planner";
 import { PlannerPicker } from "@/components/PlannerPicker";
+import { PortionStepper } from "@/components/PortionStepper";
 import { ShoppingList } from "@/components/ShoppingList";
 
 const planKey = (week: string) => `wtc.planner.plan.${week}`;
 const GOAL_KEY = "wtc.planner.goal";
+const PORTIONS_KEY = "wtc.planner.portions";
+
+// How many servings a newly planned dish gets (changed with the stepper next to the daily goal or in the picker).
+function loadPortions(): number {
+  try {
+    return cleanServings(JSON.parse(localStorage.getItem(PORTIONS_KEY) ?? "null")) ?? DEFAULT_PORTIONS;
+  } catch {
+    return DEFAULT_PORTIONS;
+  }
+}
 
 function loadPlan(week: string): Plan {
   try {
     const raw = localStorage.getItem(planKey(week));
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" ? (parsed as Plan) : {};
+    // plans saved before a meal could hold several dishes are upgraded on the fly
+    return normalizePlan(raw ? JSON.parse(raw) : {});
   } catch {
     return {};
   }
@@ -87,12 +111,16 @@ function Planner({
   const [today] = useState(() => toKey(new Date()));
   const [plan, setPlan] = useState<Plan>(() => loadPlan(weekKeyFor(new Date())));
   const [goal, setGoal] = useState<Goal>(() => loadGoal());
+  const [portions, setPortionsState] = useState(() => loadPortions());
   const [selDay, setSelDay] = useState(() => (new Date().getDay() + 6) % 7);
-  const [picker, setPicker] = useState<{ day: number; meal: Meal } | null>(null);
+  // index = which dish of the meal is being changed; null = adding a new dish to the meal
+  // servings = what the dish being picked will be planned for (set in the picker before choosing)
+  const [picker, setPicker] = useState<{ day: number; meal: Meal; index: number | null; servings: number } | null>(null);
   const [showList, setShowList] = useState(false);
   const [editGoal, setEditGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState({ kcal: "", protein: "" });
-  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [drag, setDrag] = useState<DishRef | null>(null);
+  // a meal (its key) or one dish of a meal (`${key}#${index}`) that a dragged dish is hovering over
   const [overKey, setOverKey] = useState<string | null>(null);
 
   const savePlan = useCallback(
@@ -107,6 +135,22 @@ function Planner({
     [week],
   );
 
+  const setPortions = (n: number) => {
+    setPortionsState(n);
+    try {
+      localStorage.setItem(PORTIONS_KEY, JSON.stringify(n));
+    } catch {
+      /* storage unavailable - the number just won't persist */
+    }
+  };
+
+  // Adding starts from the default servings; changing a dish starts from what that dish has now.
+  const openPicker = (day: number, meal: Meal, index: number | null) => {
+    const current = index === null ? undefined : (plan[slotKey(day, meal)] ?? [])[index];
+    const recipe = current ? bySlug.get(current.slug) : undefined;
+    setPicker({ day, meal, index, servings: current && recipe ? dishServings(current, recipe) : portions });
+  };
+
   const goToWeek = (key: string) => {
     setWeek(key);
     setPlan(loadPlan(key));
@@ -120,32 +164,25 @@ function Planner({
     };
   }, [locale]);
 
-  const setSlot = (day: number, meal: Meal, slug: string | null) => {
-    const next = { ...plan };
-    if (slug) next[slotKey(day, meal)] = slug;
-    else delete next[slotKey(day, meal)];
-    savePlan(next);
-  };
-
-  const dropOn = (targetKey: string) => {
-    if (dragKey && dragKey !== targetKey) {
-      const next = { ...plan };
-      const moving = next[dragKey];
-      const existing = next[targetKey];
-      if (moving) {
-        next[targetKey] = moving;
-        if (existing) next[dragKey] = existing;
-        else delete next[dragKey];
-        savePlan(next);
-      }
-    }
-    setDragKey(null);
+  const endDrag = () => {
+    setDrag(null);
     setOverKey(null);
   };
 
-  const planned = useMemo(() => Object.values(plan).filter((s) => bySlug.has(s)).length, [plan, bySlug]);
-  const counts = useMemo(() => slugCounts(plan, bySlug), [plan, bySlug]);
+  // Dropping on a meal moves the dish there; dropping on another dish swaps the two.
+  const dropOnMeal = (targetKey: string) => {
+    if (drag) savePlan(moveDish(plan, drag, targetKey));
+    endDrag();
+  };
+  const dropOnDish = (targetKey: string, index: number) => {
+    if (drag) savePlan(swapDishes(plan, drag, { key: targetKey, index }));
+    endDrag();
+  };
+
   const totals = useMemo(() => weekTotals(plan, bySlug), [plan, bySlug]);
+  const planned = totals.meals;
+  const counts = useMemo(() => slugCounts(plan, bySlug), [plan, bySlug]);
+  const factors = useMemo(() => shoppingFactors(plan, bySlug), [plan, bySlug]);
 
   const days = Array.from({ length: 7 }, (_, d) => {
     const date = dayDate(week, d);
@@ -156,74 +193,128 @@ function Planner({
 
   const slotCard = (day: number, meal: Meal, compact: boolean) => {
     const key = slotKey(day, meal);
-    const recipe = bySlug.get(plan[key] ?? "");
-    const isOver = overKey === key && dragKey !== key;
-    const base = `relative rounded-xl border transition ${
+    // keep each dish's real index in the plan (unknown slugs are skipped but still count for positions)
+    const dishes = (plan[key] ?? []).flatMap((dish, index) => {
+      const recipe = bySlug.get(dish.slug);
+      return recipe ? [{ recipe, dish, index }] : [];
+    });
+    const isOver = overKey === key && drag !== null && drag.key !== key;
+    const base = `relative w-full rounded-xl border transition ${
       isOver ? "border-accent bg-accent/10" : "border-black/10 dark:border-white/15"
     }`;
-    const dropProps = {
+    // the whole meal is a drop target: a dragged dish is moved here
+    const mealDrop = {
       onDragOver: (e: React.DragEvent) => {
-        if (!dragKey) return;
+        if (!drag) return;
         e.preventDefault();
         setOverKey(key);
       },
       onDragLeave: () => setOverKey((k) => (k === key ? null : k)),
       onDrop: (e: React.DragEvent) => {
         e.preventDefault();
-        dropOn(key);
+        dropOnMeal(key);
       },
     };
-    if (!recipe) {
+    if (dishes.length === 0) {
       return (
         <button
           type="button"
-          onClick={() => setPicker({ day, meal })}
+          onClick={() => openPicker(day, meal, null)}
           aria-label={`${strings.plannerAdd}: ${strings.plannerMeal[meal]}`}
-          className={`${base} flex w-full items-center justify-center border-dashed ${compact ? "min-h-20" : "min-h-24"} text-2xl opacity-50 hover:opacity-100 hover:border-accent hover:text-accent`}
-          {...dropProps}
+          className={`${base} flex items-center justify-center border-dashed ${compact ? "min-h-20" : "min-h-24"} text-2xl opacity-50 hover:opacity-100 hover:border-accent hover:text-accent`}
+          {...mealDrop}
         >
           +
         </button>
       );
     }
     return (
-      <div
-        draggable
-        onDragStart={(e) => {
-          setDragKey(key);
-          e.dataTransfer.effectAllowed = "move";
-          e.dataTransfer.setData("text/plain", key);
-        }}
-        onDragEnd={() => {
-          setDragKey(null);
-          setOverKey(null);
-        }}
-        className={`${base} group w-full cursor-grab bg-black/[0.02] dark:bg-white/[0.04] p-2 ${dragKey === key ? "opacity-40" : ""}`}
-        {...dropProps}
-      >
-        <Link href={`/recipes/${recipe.slug}`} draggable={false} className="flex items-start gap-2">
-          <DishIcon emoji={recipe.emoji} slug={recipe.slug} tags={recipe.tags}className="h-6 w-6 text-accent stroke-[2.6]" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-xs font-medium leading-snug line-clamp-2 hover:text-accent">{recipe.title}</span>
-            <span className="mt-0.5 block text-[11px] opacity-60">
-              {recipe.kcal != null ? `${recipe.kcal} ${strings.kcal}` : `${recipe.time} ${strings.min}`}
-              {recipe.protein != null ? ` · ${recipe.protein} g` : ""}
-            </span>
-          </span>
-        </Link>
-        <div className="mt-1 flex justify-end gap-1 text-[11px] opacity-70 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition">
-          <button type="button" onClick={() => setPicker({ day, meal })} className="rounded px-1.5 py-0.5 hover:bg-black/10 dark:hover:bg-white/10">
-            {strings.plannerChange}
-          </button>
+      <div className={`${base} space-y-1 p-1.5`} {...mealDrop}>
+        {dishes.map(({ recipe, dish, index }) => {
+          const servings = dishServings(dish, recipe);
+          const dishKey = `${key}#${index}`;
+          const dishOver = overKey === dishKey && drag !== null && !(drag.key === key && drag.index === index);
+          const dragging = drag?.key === key && drag.index === index;
+          return (
+            <div
+              key={recipe.slug}
+              draggable
+              onDragStart={(e) => {
+                setDrag({ key, index });
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", dishKey);
+              }}
+              onDragEnd={endDrag}
+              onDragOver={(e) => {
+                if (!drag) return;
+                e.preventDefault();
+                e.stopPropagation();
+                setOverKey(dishKey);
+              }}
+              onDragLeave={() => setOverKey((k) => (k === dishKey ? null : k))}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropOnDish(key, index);
+              }}
+              className={`group relative cursor-grab rounded-lg p-1.5 transition ${
+                dishOver ? "bg-accent/20 ring-1 ring-accent" : "bg-black/[0.03] dark:bg-white/[0.05]"
+              } ${dragging ? "opacity-40" : ""}`}
+            >
+              <Link href={`/recipes/${recipe.slug}`} draggable={false} className="flex items-start gap-2 pr-12 md:pr-0">
+                <DishIcon emoji={recipe.emoji} slug={recipe.slug} tags={recipe.tags} className="h-6 w-6 flex-none text-accent stroke-[2.6]" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-medium leading-snug line-clamp-2 hover:text-accent">{recipe.title}</span>
+                  <span className="mt-0.5 block text-[11px] opacity-60">
+                    {recipe.kcal != null ? `${recipe.kcal} ${strings.kcal}` : `${recipe.time} ${strings.min}`}
+                    {recipe.protein != null ? ` · ${recipe.protein} g` : ""}
+                  </span>
+                  {recipe.grams != null && (
+                    <span className="block text-[11px] opacity-60" title={strings.plannerWeightNote}>
+                      {strings.plannerGramsPerServing(recipe.grams)}
+                    </span>
+                  )}
+                </span>
+              </Link>
+              <div className="mt-1">
+                <PortionStepper
+                  value={servings}
+                  onChange={(n) => savePlan(setDishServings(plan, key, index, n))}
+                  locale={locale}
+                  text={strings.plannerServingsCount(servings)}
+                  size="sm"
+                />
+              </div>
+              <div className="absolute right-1 top-1 flex gap-0.5 rounded-md bg-background/90 text-[11px] shadow-sm md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition">
+                <button
+                  type="button"
+                  onClick={() => openPicker(day, meal, index)}
+                  className="rounded px-1.5 py-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+                >
+                  {strings.plannerChange}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => savePlan(removeDish(plan, key, index))}
+                  aria-label={`${strings.plannerRemove}: ${recipe.title}`}
+                  className="rounded px-1.5 py-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          );
+        })}
+        {(plan[key]?.length ?? 0) < MAX_PER_SLOT && (
           <button
             type="button"
-            onClick={() => setSlot(day, meal, null)}
-            aria-label={strings.plannerRemove}
-            className="rounded px-1.5 py-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+            onClick={() => openPicker(day, meal, null)}
+            aria-label={`${strings.plannerAddAnother}: ${strings.plannerMeal[meal]}`}
+            className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-black/15 dark:border-white/20 py-1 text-[11px] opacity-60 transition hover:border-accent hover:text-accent hover:opacity-100"
           >
-            ×
+            <span aria-hidden>+</span> {strings.plannerAddAnother}
           </button>
-        </div>
+        )}
       </div>
     );
   };
@@ -250,7 +341,7 @@ function Planner({
     );
   };
 
-  const autoFill = () => savePlan(suggestPlan(plan, recipes, goal, Math.random));
+  const autoFill = () => savePlan(suggestPlan(plan, recipes, goal, Math.random, portions));
   const clearWeek = () => {
     if (planned === 0 || window.confirm(strings.plannerClearConfirm)) savePlan({});
   };
@@ -276,7 +367,9 @@ function Planner({
 
   const btn =
     "rounded-full border border-black/15 dark:border-white/25 px-4 py-1.5 text-sm hover:border-accent hover:text-accent transition";
-  const pickerSlot = picker ? bySlug.get(plan[slotKey(picker.day, picker.meal)] ?? "") : undefined;
+  const pickerKey = picker ? slotKey(picker.day, picker.meal) : "";
+  const pickerList = plan[pickerKey] ?? [];
+  const pickerCurrent = picker && picker.index !== null ? pickerList[picker.index] : undefined;
 
   return (
     <div>
@@ -355,6 +448,10 @@ function Planner({
             </button>
           </div>
         )}
+        <div className="flex items-center gap-2">
+          <span>{strings.plannerDefaultPortions}</span>
+          <PortionStepper value={portions} onChange={setPortions} locale={locale} />
+        </div>
         <div>
           {strings.plannerPlanned(planned)}
           {totals.meals > 0 ? ` · ${strings.plannerAverage(totals.avgKcal, totals.avgProtein)}` : ""}
@@ -428,7 +525,7 @@ function Planner({
 
       <p className="mt-6 text-center text-xs opacity-50">
         <span className="hidden md:inline">{strings.plannerDragHint} </span>
-        {strings.plannerSavedNote}
+        {strings.plannerNutritionNote} {strings.plannerWeightNote} {strings.plannerSavedNote}
       </p>
 
       {picker && (
@@ -437,15 +534,25 @@ function Planner({
           favoriteSlugs={favorites}
           meal={picker.meal}
           locale={locale}
-          currentSlug={pickerSlot?.slug}
+          currentSlug={pickerCurrent?.slug}
+          // adding a dish next to ones already planned (not changing one, not filling an empty meal)
+          adding={picker.index === null && pickerList.length > 0}
+          takenSlugs={new Set(pickerList.map((d) => d.slug))}
+          servings={picker.servings}
+          // only for the dish being picked: the default for new dishes is the stepper next to the daily goal
+          onServingsChange={(n) => setPicker({ ...picker, servings: n })}
           onPick={(slug) => {
-            setSlot(picker.day, picker.meal, slug);
+            savePlan(
+              picker.index === null
+                ? addDish(plan, pickerKey, slug, picker.servings)
+                : replaceDish(plan, pickerKey, picker.index, slug, picker.servings),
+            );
             setPicker(null);
           }}
           onRemove={
-            pickerSlot
+            picker.index !== null
               ? () => {
-                  setSlot(picker.day, picker.meal, null);
+                  savePlan(removeDish(plan, pickerKey, picker.index as number));
                   setPicker(null);
                 }
               : undefined
@@ -453,7 +560,7 @@ function Planner({
           onClose={() => setPicker(null)}
         />
       )}
-      {showList && <ShoppingList counts={counts} week={week} locale={locale} onClose={() => setShowList(false)} />}
+      {showList && <ShoppingList factors={factors} week={week} locale={locale} onClose={() => setShowList(false)} />}
     </div>
   );
 }

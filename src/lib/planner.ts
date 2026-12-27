@@ -13,15 +13,156 @@ export type PlanRecipe = {
   time: number;
   servings: number;
   tags: string[];
+  // Estimated grams of one serving (approximate - worked out from the ingredients), null when unknown.
+  grams: number | null;
 };
 
-// "<day 0-6, Monday first>-<meal>" -> recipe slug
-export type Plan = Record<string, string>;
+// "<day 0-6, Monday first>-<meal>" -> the dishes planned for that meal, in order (e.g. a soup, then a salad).
+// `servings` is how many servings to cook; when it is missing the recipe's own number is meant.
+export type Dish = { slug: string; servings?: number };
+export type Plan = Record<string, Dish[]>;
 export type Goal = { kcal: number; protein: number };
 export const DEFAULT_GOAL: Goal = { kcal: 2000, protein: 90 };
 
+// A meal can be several dishes (soup + salad + main), up to this many.
+export const MAX_PER_SLOT = 4;
+
+// How many servings can be planned for one dish (the same range as the recipe page's servings stepper).
+export const MIN_SERVINGS = 1;
+export const MAX_SERVINGS = 24;
+export const DEFAULT_PORTIONS = 4;
+
 export function slotKey(day: number, meal: Meal): string {
   return `${day}-${meal}`;
+}
+
+/** A servings number kept to a whole number inside the allowed range; anything else is `undefined` ("as the recipe says"). */
+export function cleanServings(v: unknown): number | undefined {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  if (!Number.isFinite(n)) return undefined;
+  return Math.min(MAX_SERVINGS, Math.max(MIN_SERVINGS, Math.round(n)));
+}
+
+/** How many servings of this dish are planned: the chosen number, else what the recipe makes. */
+export function dishServings(dish: Dish, recipe: { servings: number }): number {
+  return dish.servings ?? Math.max(1, recipe.servings);
+}
+
+// ---- plan editing (all pure: they return a new plan and never change the one passed in) ----
+
+export type DishRef = { key: string; index: number };
+
+const dish = (slug: string, servings?: number): Dish => {
+  const s = cleanServings(servings);
+  return s === undefined ? { slug } : { slug, servings: s };
+};
+
+/**
+ * Reads a saved plan. The oldest plans keep ONE slug string per slot, later ones a list of slug strings;
+ * the current form is a list of `{ slug, servings }`. All of them are accepted. Anything unreadable is dropped.
+ */
+export function normalizePlan(raw: unknown): Plan {
+  const plan: Plan = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return plan;
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const dishes: Dish[] = [];
+    for (const item of Array.isArray(value) ? value : [value]) {
+      const slug = typeof item === "string" ? item : (item as { slug?: unknown } | null)?.slug;
+      if (typeof slug !== "string" || slug.length === 0 || dishes.some((d) => d.slug === slug)) continue;
+      dishes.push(dish(slug, typeof item === "object" && item ? (item as { servings?: unknown }).servings as number : undefined));
+    }
+    if (dishes.length > 0) plan[key] = dishes.slice(0, MAX_PER_SLOT);
+  }
+  return plan;
+}
+
+function withSlot(plan: Plan, key: string, dishes: Dish[]): Plan {
+  const next: Plan = { ...plan };
+  if (dishes.length > 0) next[key] = dishes;
+  else delete next[key];
+  return next;
+}
+
+/** Adds a dish to the end of a meal. Does nothing if the recipe is already there or the meal is full. */
+export function addDish(plan: Plan, key: string, slug: string, servings?: number): Plan {
+  const list = plan[key] ?? [];
+  if (list.some((d) => d.slug === slug) || list.length >= MAX_PER_SLOT) return plan;
+  return withSlot(plan, key, [...list, dish(slug, servings)]);
+}
+
+/** Puts another recipe in place of the dish at `index` (if that recipe is already in the meal, the two merge). */
+export function replaceDish(plan: Plan, key: string, index: number, slug: string, servings?: number): Plan {
+  const list = plan[key] ?? [];
+  if (index < 0 || index >= list.length) return addDish(plan, key, slug, servings);
+  const next = list.map((d, i) => (i === index ? dish(slug, servings) : d));
+  const deduped = next.filter((d, i) => next.findIndex((x) => x.slug === d.slug) === i);
+  return withSlot(plan, key, deduped);
+}
+
+/** Sets how many servings of one dish are planned. */
+export function setDishServings(plan: Plan, key: string, index: number, servings: number): Plan {
+  const list = plan[key] ?? [];
+  const current = list[index];
+  const wanted = cleanServings(servings);
+  if (!current || wanted === undefined || current.servings === wanted) return plan;
+  return withSlot(plan, key, list.map((d, i) => (i === index ? { slug: d.slug, servings: wanted } : d)));
+}
+
+export function removeDish(plan: Plan, key: string, index: number): Plan {
+  const list = plan[key] ?? [];
+  if (index < 0 || index >= list.length) return plan;
+  return withSlot(plan, key, list.filter((_, i) => i !== index));
+}
+
+/** Moves a dish (with its servings) to the end of another meal. If that meal already has the recipe, the dish just leaves its old meal. */
+export function moveDish(plan: Plan, from: DishRef, toKey: string): Plan {
+  const source = plan[from.key] ?? [];
+  const moving = source[from.index];
+  if (!moving || from.key === toKey) return plan;
+  const target = plan[toKey] ?? [];
+  const already = target.some((d) => d.slug === moving.slug);
+  if (!already && target.length >= MAX_PER_SLOT) return plan;
+  const next = withSlot(plan, from.key, source.filter((_, i) => i !== from.index));
+  return already ? next : withSlot(next, toKey, [...target, moving]);
+}
+
+/** Swaps two dishes (in the same meal this just reorders them). Does nothing if it would put a recipe in a meal twice. */
+export function swapDishes(plan: Plan, a: DishRef, b: DishRef): Plan {
+  const listA = plan[a.key] ?? [];
+  const listB = plan[b.key] ?? [];
+  const dishA = listA[a.index];
+  const dishB = listB[b.index];
+  if (!dishA || !dishB || (a.key === b.key && a.index === b.index)) return plan;
+  if (a.key === b.key) {
+    const next = [...listA];
+    next[a.index] = dishB;
+    next[b.index] = dishA;
+    return withSlot(plan, a.key, next);
+  }
+  if (listA.some((d, i) => d.slug === dishB.slug && i !== a.index) || listB.some((d, i) => d.slug === dishA.slug && i !== b.index)) return plan;
+  const nextA = listA.map((d, i) => (i === a.index ? dishB : d));
+  const nextB = listB.map((d, i) => (i === b.index ? dishA : d));
+  return withSlot(withSlot(plan, a.key, nextA), b.key, nextB);
+}
+
+// ---- kinds of dish (for the picker's "Soups / Salads / Mains / Desserts" filter) ----
+
+export const DISH_KINDS = ["soup", "salad", "main", "dessert"] as const;
+export type DishKind = (typeof DISH_KINDS)[number];
+
+// Only a handful of recipes carry a "soup" tag, so soups are recognised by their (language-independent) slug too.
+const SOUP_SLUG =
+  /(^|-)(soup|chowder|gazpacho|bisque|broth|borscht|chorba|sopa|pozole|minestrone|ramen|pho|laksa|congee|avgolemono|caldo|harira|goulash|bouillabaisse)(-|$)/;
+const SALAD_SLUG = /(salad|slaw|tabbouleh|fattoush)/;
+const SANDWICH_SLUG = /(^|-)(sandwich(es)?|wraps?|burgers?|subs?)(-|$)/;
+
+export function dishKind(r: { slug: string; tags: string[] }): DishKind {
+  if (r.tags.includes("soup") || SOUP_SLUG.test(r.slug)) return "soup";
+  // "chicken salad sandwich" is a sandwich, not a salad
+  if (r.tags.includes("sandwich") || SANDWICH_SLUG.test(r.slug)) return "main";
+  if (r.tags.includes("salad") || SALAD_SLUG.test(r.slug)) return "salad";
+  if (r.tags.includes("dessert")) return "dessert";
+  return "main";
 }
 
 // ---- weeks (all in local time; a week starts on Monday) ----
@@ -64,25 +205,40 @@ export function dayDate(weekKey: string, day: number): Date {
 
 // ---- totals ----
 
+// The recipes planned for one meal (slugs the catalogue no longer knows are skipped).
+export function slotRecipes(plan: Plan, bySlug: Map<string, PlanRecipe>, key: string): PlanRecipe[] {
+  const list: PlanRecipe[] = [];
+  for (const d of plan[key] ?? []) {
+    const r = bySlug.get(d.slug);
+    if (r) list.push(r);
+  }
+  return list;
+}
+
+// `meals` counts meals that have something planned; `dishes` counts every dish in them.
 export function dayTotals(plan: Plan, bySlug: Map<string, PlanRecipe>, day: number) {
   let kcal = 0;
   let protein = 0;
   let meals = 0;
+  let dishes = 0;
   for (const meal of MEALS) {
-    const slug = plan[slotKey(day, meal)];
-    const r = slug ? bySlug.get(slug) : undefined;
-    if (!r) continue;
+    const recipes = slotRecipes(plan, bySlug, slotKey(day, meal));
+    if (recipes.length === 0) continue;
     meals++;
-    kcal += r.kcal ?? 0;
-    protein += r.protein ?? 0;
+    for (const r of recipes) {
+      dishes++;
+      kcal += r.kcal ?? 0;
+      protein += r.protein ?? 0;
+    }
   }
-  return { kcal: Math.round(kcal), protein: Math.round(protein), meals };
+  return { kcal: Math.round(kcal), protein: Math.round(protein), meals, dishes };
 }
 
 export function weekTotals(plan: Plan, bySlug: Map<string, PlanRecipe>) {
   let kcal = 0;
   let protein = 0;
   let meals = 0;
+  let dishes = 0;
   let days = 0;
   for (let d = 0; d < 7; d++) {
     const t = dayTotals(plan, bySlug, d);
@@ -90,24 +246,46 @@ export function weekTotals(plan: Plan, bySlug: Map<string, PlanRecipe>) {
     kcal += t.kcal;
     protein += t.protein;
     meals += t.meals;
+    dishes += t.dishes;
   }
   return {
     kcal,
     protein,
     meals,
+    dishes,
     avgKcal: days ? Math.round(kcal / days) : 0,
     avgProtein: days ? Math.round(protein / days) : 0,
   };
 }
 
-// How often each recipe appears in the plan (for the shopping list: the same recipe twice = twice the ingredients).
+// How often each recipe appears in the plan.
 export function slugCounts(plan: Plan, bySlug: Map<string, PlanRecipe>): Record<string, number> {
   const counts: Record<string, number> = {};
-  for (const slug of Object.values(plan)) {
-    if (!bySlug.has(slug)) continue;
-    counts[slug] = (counts[slug] ?? 0) + 1;
+  for (const dishes of Object.values(plan)) {
+    for (const d of dishes) {
+      if (!bySlug.has(d.slug)) continue;
+      counts[d.slug] = (counts[d.slug] ?? 0) + 1;
+    }
   }
   return counts;
+}
+
+/**
+ * For the shopping list: how many times the recipe's own amounts are needed in total. Each planned dish adds
+ * (servings planned / servings the recipe makes), so the same recipe twice = twice the ingredients, and a dish
+ * planned for 2 of a recipe that makes 4 = half of them.
+ */
+export function shoppingFactors(plan: Plan, bySlug: Map<string, PlanRecipe>): Record<string, number> {
+  const factors: Record<string, number> = {};
+  for (const dishes of Object.values(plan)) {
+    for (const d of dishes) {
+      const r = bySlug.get(d.slug);
+      if (!r) continue;
+      const base = Math.max(1, r.servings);
+      factors[d.slug] = (factors[d.slug] ?? 0) + dishServings(d, r) / base;
+    }
+  }
+  return factors;
 }
 
 // ---- auto-fill ----
@@ -142,13 +320,15 @@ export function suggestPlan(
   recipes: PlanRecipe[],
   goal: Goal,
   rand: () => number = Math.random,
+  servings?: number,
 ): Plan {
   const bySlug = new Map(recipes.map((r) => [r.slug, r]));
-  const next: Plan = { ...plan };
+  const next: Plan = {};
+  for (const [key, dishes] of Object.entries(plan)) next[key] = dishes.map((d) => ({ ...d }));
   const usedOnDay = new Map<string, number[]>();
-  for (const [key, slug] of Object.entries(next)) {
+  for (const [key, dishes] of Object.entries(next)) {
     const day = Number(key.split("-")[0]);
-    usedOnDay.set(slug, [...(usedOnDay.get(slug) ?? []), day]);
+    for (const d of dishes) usedOnDay.set(d.slug, [...(usedOnDay.get(d.slug) ?? []), day]);
   }
   const pools: Record<Meal, PlanRecipe[]> = {
     breakfast: poolFor("breakfast", recipes),
@@ -160,18 +340,18 @@ export function suggestPlan(
     for (let mi = 0; mi < MEALS.length; mi++) {
       const meal = MEALS[mi];
       const key = slotKey(day, meal);
-      if (next[key] && bySlug.has(next[key])) continue;
+      // a meal that already has any dish the catalogue knows is left alone
+      if (slotRecipes(next, bySlug, key).length > 0) continue;
       let eaten = 0;
       for (const m of MEALS) {
-        const r = bySlug.get(next[slotKey(day, m)] ?? "");
-        if (r) eaten += r.kcal ?? 0;
+        for (const r of slotRecipes(next, bySlug, slotKey(day, m))) eaten += r.kcal ?? 0;
       }
       let shareLeft = 0;
       for (const m of MEALS) {
-        if (!bySlug.has(next[slotKey(day, m)] ?? "")) shareLeft += SHARE[m];
+        if (slotRecipes(next, bySlug, slotKey(day, m)).length === 0) shareLeft += SHARE[m];
       }
       const target = Math.max(150, ((goal.kcal - eaten) * SHARE[meal]) / Math.max(shareLeft, SHARE[meal]));
-      const previous = bySlug.get(next[slotKey(day, MEALS[mi - 1] ?? "dinner")] ?? "");
+      const previous = slotRecipes(next, bySlug, slotKey(day, MEALS[mi - 1] ?? "dinner")).at(-1);
       const previousCuisine = previous ? cuisineOf(previous) : null;
 
       const scored = pools[meal].map((r) => {
@@ -188,7 +368,7 @@ export function suggestPlan(
       const top = scored.slice(0, 5);
       const pick = top[Math.floor(rand() * top.length)]?.r;
       if (pick) {
-        next[key] = pick.slug;
+        next[key] = [dish(pick.slug, servings)];
         usedOnDay.set(pick.slug, [...(usedOnDay.get(pick.slug) ?? []), day]);
       }
     }

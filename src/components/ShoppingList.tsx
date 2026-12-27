@@ -4,20 +4,24 @@ import { useEffect, useMemo, useState } from "react";
 import type { Locale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import { INGREDIENT_NAMES_BG } from "@/lib/ingredientNamesBg";
+import { scaleLine } from "@/lib/scale";
 import { aggregate, formatAmounts, type ShoppingGroup, type IngredientLine } from "@/lib/shopping";
 
 type Fetched = { slug: string; title: string; servings: number; lines: IngredientLine[] }[];
 
 const checkedKey = (week: string) => `wtc.planner.checked.${week}`;
 
-/** The week's shopping list: ingredients of the planned recipes merged, grouped by aisle, tick them off as you shop. */
+/**
+ * The week's shopping list: ingredients of the planned recipes merged, grouped by aisle, tick them off as you shop.
+ * `factors` says how many times each recipe's written amounts are needed (servings planned / servings the recipe makes).
+ */
 export function ShoppingList({
-  counts,
+  factors,
   week,
   locale,
   onClose,
 }: {
-  counts: Record<string, number>;
+  factors: Record<string, number>;
   week: string;
   locale: Locale;
   onClose: () => void;
@@ -34,7 +38,7 @@ export function ShoppingList({
     }
   });
   const [copied, setCopied] = useState(false);
-  const slugs = useMemo(() => Object.keys(counts).sort(), [counts]);
+  const slugs = useMemo(() => Object.keys(factors).sort(), [factors]);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,12 +71,21 @@ export function ShoppingList({
     () =>
       data
         ? aggregate(
-            data.map((r) => ({ slug: r.slug, title: r.title, count: counts[r.slug] ?? 1, lines: r.lines })),
+            data.map((r) => {
+              // the same scaling as the recipe page, so eggs and onions are rounded to things you can buy
+              const factor = factors[r.slug] ?? 1;
+              return {
+                slug: r.slug,
+                title: r.title,
+                count: 1,
+                lines: r.lines.map((l) => ({ ...l, text: scaleLine(l.text, factor) })),
+              };
+            }),
             locale,
             locale === "bg" ? INGREDIENT_NAMES_BG : {},
           )
         : [],
-    [data, counts, locale],
+    [data, factors, locale],
   );
 
   const toggle = (key: string) => {

@@ -1,8 +1,13 @@
 // Run with: node --test tests/
 import test from "node:test";
 import assert from "node:assert/strict";
-import { weekKeyFor, shiftWeek, dayDate, toKey, suggestPlan, dayTotals, slotKey, MEALS, DEFAULT_GOAL } from "../src/lib/planner.ts";
+import {
+  weekKeyFor, shiftWeek, dayDate, toKey, suggestPlan, dayTotals, weekTotals, slugCounts, slotKey, MEALS, DEFAULT_GOAL, MAX_PER_SLOT,
+  MIN_SERVINGS, MAX_SERVINGS, cleanServings, dishServings, shoppingFactors,
+  normalizePlan, addDish, replaceDish, setDishServings, removeDish, moveDish, swapDishes, dishKind,
+} from "../src/lib/planner.ts";
 import { parseLine, aggregate, aisleOf, formatAmounts, formatNumber } from "../src/lib/shopping.ts";
+import { lineGrams, estimateServingGrams } from "../src/lib/servingWeight.ts";
 
 test("weeks start on Monday", () => {
   assert.equal(weekKeyFor(new Date(2026, 9, 21)), "2026-10-19"); // Wed 21 Oct -> Mon 19 Oct
@@ -96,25 +101,29 @@ function recipe(slug, tags, kcal, protein = 20) {
   return { slug, title: slug, emoji: "x", kcal, protein, time: 30, servings: 4, tags };
 }
 
+// plans are { slot: [{ slug, servings? }] }: `mk` builds one from plain slug lists, `slugs` reads one back
+const mk = (o) => Object.fromEntries(Object.entries(o).map(([k, list]) => [k, list.map((s) => (typeof s === "string" ? { slug: s } : s))]));
+const slugs = (plan, key) => (plan[key] ?? []).map((d) => d.slug);
+
 test("auto-fill fills every empty slot, keeps what is planned, and avoids repeats", () => {
   const recipes = [];
   for (let i = 0; i < 20; i++) recipes.push(recipe(`b${i}`, ["breakfast"], 300 + i * 10));
   for (let i = 0; i < 20; i++) recipes.push(recipe(`l${i}`, ["lunch", i % 2 ? "italian" : "thai"], 450 + i * 10));
   for (let i = 0; i < 30; i++) recipes.push(recipe(`d${i}`, ["dinner", i % 3 ? "french" : "greek"], 550 + i * 10));
   recipes.push(recipe("cake", ["dessert", "dinner"], 400));
-  const fixed = { [slotKey(2, "dinner")]: "d5" };
+  const fixed = mk({ [slotKey(2, "dinner")]: ["d5"] });
   let n = 0;
   const rand = () => ((n = (n * 9301 + 49297) % 233280) / 233280);
   const plan = suggestPlan(fixed, recipes, DEFAULT_GOAL, rand);
   assert.equal(Object.keys(plan).length, 21);
-  assert.equal(plan[slotKey(2, "dinner")], "d5");
-  const used = Object.values(plan);
+  assert.deepEqual(plan[slotKey(2, "dinner")], [{ slug: "d5" }]);
+  const used = Object.values(plan).flat().map((d) => d.slug);
   assert.equal(new Set(used).size, used.length); // enough recipes, so no repeats
   assert.ok(!used.includes("cake"));
   for (let d = 0; d < 7; d++) {
-    assert.ok(plan[slotKey(d, "breakfast")].startsWith("b"));
-    assert.ok(plan[slotKey(d, "lunch")].startsWith("l"));
-    assert.ok(plan[slotKey(d, "dinner")].startsWith("d"));
+    assert.ok(slugs(plan, slotKey(d, "breakfast"))[0].startsWith("b"));
+    assert.ok(slugs(plan, slotKey(d, "lunch"))[0].startsWith("l"));
+    assert.ok(slugs(plan, slotKey(d, "dinner"))[0].startsWith("d"));
   }
   const bySlug = new Map(recipes.map((r) => [r.slug, r]));
   for (let d = 0; d < 7; d++) {
@@ -127,7 +136,169 @@ test("auto-fill still works with a tiny catalogue", () => {
   const recipes = [recipe("only", ["dinner"], 500)];
   const plan = suggestPlan({}, recipes, DEFAULT_GOAL);
   assert.equal(Object.keys(plan).length, 21);
-  assert.ok(MEALS.every((m) => plan[slotKey(0, m)] === "only"));
+  assert.ok(MEALS.every((m) => plan[slotKey(0, m)].length === 1 && plan[slotKey(0, m)][0].slug === "only"));
+});
+
+// ---- several dishes per meal ----
+
+test("saved plans of every older shape are upgraded, junk is dropped", () => {
+  assert.deepEqual(normalizePlan({ "0-lunch": "soup1", "1-dinner": ["a", "b", "a"], "2-lunch": "", "3-lunch": 7, "4-lunch": [null, "x"] }), mk({
+    "0-lunch": ["soup1"],
+    "1-dinner": ["a", "b"],
+    "4-lunch": ["x"],
+  }));
+  assert.deepEqual(normalizePlan(null), {});
+  assert.deepEqual(normalizePlan(["a"]), {});
+  assert.deepEqual(normalizePlan("nope"), {});
+  assert.equal(normalizePlan({ k: ["a", "b", "c", "d", "e", "f"] }).k.length, MAX_PER_SLOT);
+  // the current shape keeps servings; a silly number is clamped, a non-number is forgotten
+  assert.deepEqual(
+    normalizePlan({ k: [{ slug: "a", servings: 6 }, { slug: "b", servings: 99 }, { slug: "c", servings: "x" }, { slug: "d", servings: 0 }, { slug: "a", servings: 2 }] }).k,
+    [{ slug: "a", servings: 6 }, { slug: "b", servings: MAX_SERVINGS }, { slug: "c" }, { slug: "d", servings: MIN_SERVINGS }],
+  );
+});
+
+test("a meal can hold a soup, a salad and a main; edits never change the old plan object", () => {
+  const key = slotKey(0, "lunch");
+  const empty = {};
+  let plan = addDish(empty, key, "soup");
+  plan = addDish(plan, key, "salad");
+  plan = addDish(plan, key, "main");
+  assert.deepEqual(slugs(plan, key), ["soup", "salad", "main"]);
+  assert.deepEqual(empty, {});
+  assert.equal(addDish(plan, key, "salad"), plan); // already there
+  const full = addDish(plan, key, "dessert");
+  assert.equal(full[key].length, 4);
+  assert.equal(addDish(full, key, "extra"), full); // meal is full
+  assert.deepEqual(slugs(replaceDish(plan, key, 1, "greek-salad"), key), ["soup", "greek-salad", "main"]);
+  assert.deepEqual(slugs(replaceDish(plan, key, 1, "main"), key), ["soup", "main"]); // merges with the dish already there
+  assert.deepEqual(slugs(removeDish(plan, key, 0), key), ["salad", "main"]);
+  assert.equal(removeDish(removeDish(removeDish(plan, key, 0), key, 0), key, 0)[key], undefined); // empty meal disappears
+});
+
+test("moving and swapping dishes", () => {
+  const a = slotKey(0, "lunch");
+  const b = slotKey(0, "dinner");
+  const plan = mk({ [a]: ["soup", "salad"], [b]: ["steak"] });
+  const moved = moveDish(plan, { key: a, index: 1 }, b);
+  assert.deepEqual(slugs(moved, a), ["soup"]);
+  assert.deepEqual(slugs(moved, b), ["steak", "salad"]);
+  assert.deepEqual(slugs(plan, a), ["soup", "salad"]); // original untouched
+  const lastOut = moveDish(mk({ [a]: ["soup"], [b]: ["steak"] }), { key: a, index: 0 }, b);
+  assert.equal(lastOut[a], undefined);
+  assert.deepEqual(slugs(lastOut, b), ["steak", "soup"]);
+  assert.deepEqual(moveDish(mk({ [a]: ["x"], [b]: ["x", "y"] }), { key: a, index: 0 }, b), mk({ [b]: ["x", "y"] })); // already there: just leaves
+  assert.equal(moveDish(mk({ [a]: ["x"], [b]: ["1", "2", "3", "4"] }), { key: a, index: 0 }, b)[a][0].slug, "x"); // full target: nothing happens
+  assert.equal(moveDish(plan, { key: a, index: 0 }, a), plan);
+  const swapped = swapDishes(plan, { key: a, index: 0 }, { key: b, index: 0 });
+  assert.deepEqual(slugs(swapped, a), ["steak", "salad"]);
+  assert.deepEqual(slugs(swapped, b), ["soup"]);
+  assert.deepEqual(slugs(swapDishes(plan, { key: a, index: 0 }, { key: a, index: 1 }), a), ["salad", "soup"]); // reorder
+  assert.equal(swapDishes(mk({ [a]: ["x", "y"], [b]: ["y"] }), { key: a, index: 0 }, { key: b, index: 0 })[a][0].slug, "x"); // would duplicate y: refused
+});
+
+test("totals and shopping counts add up every dish of a meal", () => {
+  const recipes = [recipe("soup", ["lunch"], 200, 10), recipe("salad", ["lunch"], 150, 5), recipe("main", ["lunch"], 500, 30), recipe("gone", ["lunch"], 999, 99)];
+  const bySlug = new Map(recipes.filter((r) => r.slug !== "gone").map((r) => [r.slug, r]));
+  const plan = mk({ [slotKey(0, "lunch")]: ["soup", "salad", "main", "gone"], [slotKey(0, "dinner")]: ["main"], [slotKey(1, "lunch")]: ["salad"] });
+  assert.deepEqual(dayTotals(plan, bySlug, 0), { kcal: 1350, protein: 75, meals: 2, dishes: 4 }); // "gone" is not in the catalogue any more
+  assert.deepEqual(dayTotals(plan, bySlug, 2), { kcal: 0, protein: 0, meals: 0, dishes: 0 });
+  const week = weekTotals(plan, bySlug);
+  assert.equal(week.meals, 3);
+  assert.equal(week.dishes, 5);
+  assert.equal(week.kcal, 1500);
+  assert.deepEqual(slugCounts(plan, bySlug), { soup: 1, salad: 2, main: 2 });
+});
+
+test("auto-fill leaves a meal with several dishes alone and fills the rest with one dish", () => {
+  const recipes = [];
+  for (let i = 0; i < 12; i++) recipes.push(recipe(`l${i}`, ["lunch"], 450 + i * 10));
+  for (let i = 0; i < 12; i++) recipes.push(recipe(`d${i}`, ["dinner"], 550 + i * 10));
+  for (let i = 0; i < 12; i++) recipes.push(recipe(`b${i}`, ["breakfast"], 300 + i * 10));
+  const key = slotKey(1, "lunch");
+  const plan = suggestPlan(mk({ [key]: ["l1", { slug: "l2", servings: 3 }] }), recipes, DEFAULT_GOAL);
+  assert.deepEqual(plan[key], [{ slug: "l1" }, { slug: "l2", servings: 3 }]);
+  assert.equal(Object.keys(plan).length, 21);
+  for (const [k, list] of Object.entries(plan)) if (k !== key) assert.equal(list.length, 1, k);
+});
+
+// ---- servings ----
+
+test("servings can be set per dish, are kept when a dish moves, and stay inside the allowed range", () => {
+  const a = slotKey(0, "lunch");
+  const b = slotKey(3, "dinner");
+  let plan = addDish({}, a, "soup", 6);
+  plan = addDish(plan, a, "salad"); // no number: as the recipe says
+  assert.deepEqual(plan[a], [{ slug: "soup", servings: 6 }, { slug: "salad" }]);
+  assert.deepEqual(addDish({}, a, "x", 500)[a], [{ slug: "x", servings: MAX_SERVINGS }]);
+  assert.deepEqual(addDish({}, a, "x", 0)[a], [{ slug: "x", servings: MIN_SERVINGS }]);
+  assert.deepEqual(addDish({}, a, "x", Number.NaN)[a], [{ slug: "x" }]);
+
+  const more = setDishServings(plan, a, 1, 3);
+  assert.deepEqual(more[a][1], { slug: "salad", servings: 3 });
+  assert.deepEqual(plan[a][1], { slug: "salad" }); // the old plan is untouched
+  assert.equal(setDishServings(more, a, 1, 3), more); // nothing changed
+  assert.equal(setDishServings(plan, a, 7, 3), plan); // no such dish
+  assert.equal(setDishServings(plan, a, 0, 2.6)[a][0].servings, 3); // whole servings only
+  assert.equal(setDishServings(plan, a, 0, 99)[a][0].servings, MAX_SERVINGS);
+
+  assert.deepEqual(moveDish(plan, { key: a, index: 0 }, b)[b], [{ slug: "soup", servings: 6 }]);
+  const swapped = swapDishes(plan, { key: a, index: 0 }, { key: a, index: 1 });
+  assert.deepEqual(swapped[a], [{ slug: "salad" }, { slug: "soup", servings: 6 }]);
+  // choosing another recipe for a dish plans it for the number given with it
+  assert.deepEqual(replaceDish(plan, a, 0, "stew", 2)[a][0], { slug: "stew", servings: 2 });
+  assert.deepEqual(removeDish(plan, a, 0)[a], [{ slug: "salad" }]);
+
+  assert.equal(cleanServings("4"), 4);
+  assert.equal(cleanServings(null), undefined);
+  assert.equal(cleanServings(""), undefined);
+  assert.equal(dishServings({ slug: "x", servings: 6 }, { servings: 4 }), 6);
+  assert.equal(dishServings({ slug: "x" }, { servings: 4 }), 4);
+  assert.equal(dishServings({ slug: "x" }, { servings: 0 }), 1);
+});
+
+test("shopping amounts follow the servings planned for each dish", () => {
+  const r4 = recipe("stew", ["dinner"], 500); // a recipe for 4
+  const r2 = { ...recipe("pie", ["dinner"], 300), servings: 2 };
+  const bySlug = new Map([r4, r2].map((r) => [r.slug, r]));
+  const a = slotKey(0, "dinner");
+  const b = slotKey(1, "dinner");
+  // untouched dishes need the recipe once each, as before
+  assert.deepEqual(shoppingFactors(mk({ [a]: ["stew"], [b]: ["stew", "pie"] }), bySlug), { stew: 2, pie: 1 });
+  // 2 servings of a recipe for 4 = half; 6 servings = one and a half; planned twice they add up
+  assert.deepEqual(shoppingFactors(mk({ [a]: [{ slug: "stew", servings: 2 }] }), bySlug), { stew: 0.5 });
+  assert.deepEqual(shoppingFactors(mk({ [a]: [{ slug: "stew", servings: 6 }], [b]: [{ slug: "stew", servings: 2 }, { slug: "pie", servings: 8 }] }), bySlug), { stew: 2, pie: 4 });
+  assert.deepEqual(shoppingFactors(mk({ [a]: ["gone"] }), bySlug), {}); // unknown recipes are skipped
+  // calories and protein stay per serving: planning more servings does not change the day's totals
+  const few = dayTotals(mk({ [a]: [{ slug: "stew", servings: 1 }] }), bySlug, 0);
+  const many = dayTotals(mk({ [a]: [{ slug: "stew", servings: 12 }] }), bySlug, 0);
+  assert.deepEqual(few, many);
+});
+
+test("auto-fill gives new dishes the default servings", () => {
+  const recipes = [recipe("only", ["dinner"], 500)];
+  const plan = suggestPlan(mk({ [slotKey(0, "dinner")]: [{ slug: "only", servings: 7 }] }), recipes, DEFAULT_GOAL, Math.random, 2);
+  assert.deepEqual(plan[slotKey(0, "dinner")], [{ slug: "only", servings: 7 }]); // already planned: untouched
+  assert.deepEqual(plan[slotKey(1, "dinner")], [{ slug: "only", servings: 2 }]);
+  assert.deepEqual(suggestPlan({}, recipes, DEFAULT_GOAL)[slotKey(1, "dinner")], [{ slug: "only" }]); // no number given: as the recipe says
+});
+
+test("dish kinds: soups are found by slug, salads by tag or slug", () => {
+  assert.equal(dishKind({ slug: "minestrone-soup", tags: ["dinner"] }), "soup");
+  assert.equal(dishKind({ slug: "gazpacho", tags: ["lunch"] }), "soup");
+  assert.equal(dishKind({ slug: "new-england-clam-chowder", tags: ["dinner"] }), "soup");
+  assert.equal(dishKind({ slug: "bob-chorba", tags: [] }), "soup");
+  assert.equal(dishKind({ slug: "anything", tags: ["soup"] }), "soup");
+  assert.equal(dishKind({ slug: "greek-salad", tags: ["lunch", "salad"] }), "salad");
+  assert.equal(dishKind({ slug: "classic-coleslaw", tags: ["lunch"] }), "salad");
+  assert.equal(dishKind({ slug: "tabbouleh", tags: [] }), "salad");
+  assert.equal(dishKind({ slug: "chicken-salad-sandwich", tags: ["lunch"] }), "main"); // a sandwich, not a salad
+  assert.equal(dishKind({ slug: "egg-salad-sandwich", tags: ["lunch", "sandwich"] }), "main");
+  assert.equal(dishKind({ slug: "chicken-caesar-wrap", tags: ["lunch"] }), "main");
+  assert.equal(dishKind({ slug: "bacon-wrapped-dates", tags: [] }), "main");
+  assert.equal(dishKind({ slug: "tiramisu", tags: ["dessert"] }), "dessert");
+  assert.equal(dishKind({ slug: "hearty-beef-stew", tags: ["dinner"] }), "main"); // a stew is a main
+  assert.equal(dishKind({ slug: "spaghetti-bolognese", tags: ["dinner"] }), "main");
 });
 
 test("bracketed metric weights and Bulgarian lists", () => {
@@ -202,6 +373,53 @@ test("serving scaler", () => {
     ["1 egg yolk", 3, "3 egg yolks"],
     ["1/8 tsp salt", 0.25, "1/8 tsp salt"],
     ["1 tbsp sugar", 1, "1 tbsp sugar"],
+    // the bracketed metric amount follows, also with Cyrillic units (a regex \b does not see a boundary after "г")
+    ["1 lb (450г) спагети", 2, "2 lb (900г) спагети"],
+    ["1/2 lb (225г) свинска кайма", 2, "1 lb (450г) свинска кайма"],
+    ["1 1/2 lb (680г) скариди", 0.5, "3/4 lb (340г) скариди"],
   ];
   for (const [line, f, want] of cases) assert.equal(scaleLine(line, f), want, `${line} x ${f}`);
+});
+
+test("lineGrams turns ingredient lines into grams", () => {
+  const near = (got, want, tol = 0.08) => assert.ok(Math.abs(got - want) <= want * tol, `${got} is not about ${want}`);
+  near(lineGrams("2 cups all-purpose flour", "flour"), 250);
+  near(lineGrams("1 cup butter, softened", "butter"), 227);
+  near(lineGrams("1 lb ground beef", "ground beef"), 454);
+  near(lineGrams("500g spaghetti", "spaghetti"), 500);
+  near(lineGrams("3 tbsp olive oil", "olive oil"), 40);
+  near(lineGrams("2 large eggs", "eggs"), 125);
+  assert.equal(lineGrams("Salt, to taste", "salt"), 0);
+  // a weight in brackets wins over the piece table: the total, or per piece when it says "each" or comes first
+  near(lineGrams("1 whole chicken (about 4 lb)", "whole chicken"), 1814);
+  near(lineGrams("4 (8 oz) packages cream cheese", "cream cheese"), 907);
+  near(lineGrams("1 (14 oz) can tomatoes", "tomatoes"), 397);
+  // "2-inch piece" is a length, not two pieces
+  assert.ok(lineGrams("2-inch piece fresh ginger, sliced", "ginger") < 30);
+  // whole things named by a word
+  near(lineGrams("4 lettuce leaves", "lettuce"), 40);
+  near(lineGrams("4 salmon fillets", "salmon"), 640);
+  // oil for frying mostly stays in the pan
+  assert.ok(lineGrams("2 cups oil, for frying", "oil") < 120);
+});
+
+test("estimateServingGrams adds the line grams, the water dry pasta soaks up, and divides by the servings", () => {
+  const lines = [
+    { text: "1 lb spaghetti", name: "spaghetti" },
+    { text: "1 lb ground beef", name: "ground beef" },
+    { text: "2 cups tomato sauce", name: "tomato sauce" },
+    { text: "Salt, to taste", name: "salt" },
+  ];
+  const g = estimateServingGrams(lines, 4);
+  // 454 + 454 + 490 plus ~545 for the cooked pasta = ~1940 / 4
+  assert.ok(g >= 450 && g <= 520, String(g));
+  // cooked pasta is not given extra water
+  const cooked = estimateServingGrams([{ text: "1 lb cooked spaghetti", name: "spaghetti" }], 4);
+  assert.equal(cooked, 110);
+  // the bigger the recipe's servings, the lighter each serving (rounded to 5 g under 100 g, 10 g above)
+  assert.equal(estimateServingGrams([{ text: "300g flour", name: "flour" }], 8), 40);
+  assert.equal(estimateServingGrams([{ text: "Salt", name: "salt" }], 4), null);
+  // a soup is served in a bowl even if the recipe leaves the water out of its list
+  assert.equal(estimateServingGrams([{ text: "100g lentils", name: "lentils" }], 4, true), 250);
+  assert.ok(estimateServingGrams([{ text: "100g lentils", name: "lentils" }], 4, false) < 100);
 });
