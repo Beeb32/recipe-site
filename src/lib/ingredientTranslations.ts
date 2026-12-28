@@ -498,6 +498,7 @@ export const ingredientTranslationsBg: Record<string, string[]> = {
   "vanilla extract": ["ванилова есенция"],
   "vanilla ice cream": ["ванилов сладолед"],
   veal: ["телешко"],
+  "veal bones": ["телешки кости", "кокали"],
   "veal brain": ["телешки мозък"],
   "vegetable broth": ["зеленчуков бульон"],
   "vegetable oil": ["олио"],

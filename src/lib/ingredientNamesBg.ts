@@ -769,6 +769,7 @@ export const INGREDIENT_NAMES_BG: Record<string, string> = {
   "vanilla extract": "Екстракт от ванилия",
   "vanilla ice cream": "Сладолед от ванилия",
   "veal": "Телешко (младо)",
+  "veal bones": "Телешки кости",
   "veal brain": "Телешки мозък",
   "veal cutlets": "Телешки шницели",
   "vegetable broth": "Зеленчуков бульон",
