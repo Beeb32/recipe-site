@@ -4,6 +4,7 @@ import { Description } from "@/components/Description";
 import { RecipeActions } from "@/components/RecipeActions";
 import { ServingsScaler } from "@/components/ServingsScaler";
 import { MethodTabs } from "@/components/MethodTabs";
+import { AllergenNote } from "@/components/AllergenNote";
 import { recipeImageSrc } from "@/lib/recipeImages";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -215,6 +216,8 @@ export default async function RecipePage({
           <MethodTabs steps={recipe.steps} multicooker={recipe.multicooker} locale={locale} />
         </section>
       </div>
+
+      <AllergenNote allergens={recipe.allergens} locale={locale} />
 
       <CommentSection
         recipeId={recipe.id}

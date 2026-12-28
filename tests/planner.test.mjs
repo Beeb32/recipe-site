@@ -8,6 +8,7 @@ import {
 } from "../src/lib/planner.ts";
 import { parseLine, aggregate, aisleOf, formatAmounts, formatNumber } from "../src/lib/shopping.ts";
 import { lineGrams, estimateServingGrams } from "../src/lib/servingWeight.ts";
+import { detectAllergens } from "../src/lib/allergens.ts";
 
 test("weeks start on Monday", () => {
   assert.equal(weekKeyFor(new Date(2026, 9, 21)), "2026-10-19"); // Wed 21 Oct -> Mon 19 Oct
@@ -428,4 +429,34 @@ test("estimateServingGrams adds the line grams, the water dry pasta soaks up, an
   // a soup is served in a bowl even if the recipe leaves the water out of its list
   assert.equal(estimateServingGrams([{ text: "100g lentils", name: "lentils" }], 4, true), 250);
   assert.ok(estimateServingGrams([{ text: "100g lentils", name: "lentils" }], 4, false) < 100);
+});
+
+// ingredient lines as [text, canonical name]
+const al = (...lines) => detectAllergens(lines.map(([text, name]) => ({ text, name })));
+
+test("allergens: named ingredients are found, look-alikes are not", () => {
+  const r = al(["2 cups all-purpose flour", "all-purpose flour"], ["1 cup butter, softened", "butter"], ["2 large eggs", "eggs"], ["1 cup walnuts, chopped", "walnuts"], ["1 tbsp soy sauce", "soy sauce"]);
+  assert.deepEqual(r.contains, ["gluten", "eggs", "soy", "milk", "nuts"]);
+  // look-alikes: eggplant is not egg, coconut milk is not milk, peanut butter is not dairy butter, oyster mushrooms are not molluscs
+  assert.deepEqual(al(["1 eggplant", "eggplant"], ["1 can coconut milk", "coconut milk"], ["2 tbsp peanut butter", "peanut butter"], ["200 g oyster mushrooms", "oyster mushrooms"], ["1 butternut squash", "butternut squash"]).contains, ["peanuts"]);
+  assert.deepEqual(al(["rice noodles", "rice noodles"], ["1 cup rice flour", "rice flour"], ["8 corn tortillas", "corn tortillas"], ["2 tbsp cornstarch", "cornstarch"]).contains, []);
+  assert.deepEqual(al(["lettuce wraps", "lettuce"]).contains, []);
+  assert.deepEqual(al(["1 lb shrimp", "shrimp"], ["2 tbsp oyster sauce", "oyster sauce"], ["1 tbsp fish sauce", "fish sauce"]).contains, ["crustaceans", "fish", "molluscs"]);
+  assert.deepEqual(al(["1 tsp sesame oil", "sesame oil"], ["2 stalks celery", "celery"], ["1 tbsp dijon mustard", "mustard"]).contains, ["celery", "mustard", "sesame"]);
+});
+
+test("allergens: alternatives and ready-made products are only 'maybe'", () => {
+  // named after "or" or as an optional extra: not certainly in the dish
+  const alt = al(["3 tbsp vegetable oil or ghee", "vegetable oil"], ["1/2 lb chicken breast or shrimp, diced", "chicken breast"]);
+  assert.deepEqual(alt.contains, []);
+  assert.deepEqual(alt.maybe, ["crustaceans", "milk"]);
+  // stock cubes, curry paste, chocolate, wine: depends on the product
+  const ready = al(["1 chicken stock cube", "stock cubes"], ["2 tbsp red curry paste", "red curry paste"], ["100 g chocolate chips", "chocolate chips"], ["1 cup red wine", "red wine"]);
+  assert.deepEqual(ready.contains, []);
+  assert.deepEqual(ready.maybe, ["gluten", "crustaceans", "fish", "soy", "milk", "celery", "mustard", "sulphites"]);
+  // an allergen that is certain somewhere is not repeated under "maybe"
+  const both = al(["1 cup milk", "milk"], ["100 g chocolate", "chocolate"]);
+  assert.deepEqual([both.contains, both.maybe.includes("milk")], [["milk"], false]);
+  // nothing found
+  assert.deepEqual(al(["2 tomatoes", "tomatoes"], ["1 tbsp olive oil", "olive oil"], ["Salt, to taste", "salt"]), { contains: [], maybe: [] });
 });

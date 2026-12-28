@@ -7,6 +7,7 @@ import { ingredientNameMatches } from "@/lib/ingredientMatch";
 import { dishKind } from "@/lib/planner";
 import { estimateServingGrams } from "@/lib/servingWeight";
 import { HIDDEN_RECIPE_SLUGS, isHiddenRecipe } from "@/lib/hiddenRecipes";
+import { detectAllergens, type AllergenReport } from "@/lib/allergens";
 
 // Every list below skips the recipes in hiddenRecipes.ts.
 const visible = { slug: { notIn: HIDDEN_RECIPE_SLUGS } };
@@ -67,6 +68,8 @@ export type RecipeDetail = RecipeSummary & {
   // Null until this recipe has been through a nutrition-estimate batch -
   // always LLM-estimated from ingredients/servings, never lab-measured.
   nutrition: NutritionInfo | null;
+  // Read from the (English) ingredient lines - automatic, not clinically tested.
+  allergens: AllergenReport;
 };
 
 function parseJsonArray(raw: string): string[] {
@@ -198,6 +201,7 @@ export const getRecipeBySlug = cache(async function getRecipeBySlug(
         }
       : null,
     tags: parseJsonArray(r.tags),
+    allergens: detectAllergens(r.recipeIngredients.map((ri) => ({ text: ri.displayText, name: ri.ingredient.name }))),
     nutrition:
       r.caloriesPerServing != null && r.proteinG != null && r.carbsG != null && r.fatG != null
         ? {
