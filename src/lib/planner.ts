@@ -24,7 +24,8 @@ export type PlanRecipe = {
 // `servings` is how many servings to cook; when it is missing the recipe's own number is meant.
 export type Dish = { slug: string; servings?: number };
 export type Plan = Record<string, Dish[]>;
-export type Goal = { kcal: number; protein: number };
+// fat and carbs (grams) are optional targets: they only exist once the goal came from the calculator or was typed in
+export type Goal = { kcal: number; protein: number; fat?: number; carbs?: number };
 export const DEFAULT_GOAL: Goal = { kcal: 2000, protein: 90 };
 
 // A meal can be several dishes (soup + salad + main), up to this many.

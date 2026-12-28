@@ -35,6 +35,7 @@ import {
   type Plan,
   type PlanRecipe,
 } from "@/lib/planner";
+import { GoalCalculator } from "@/components/GoalCalculator";
 import { PlannerPicker } from "@/components/PlannerPicker";
 import { PortionStepper } from "@/components/PortionStepper";
 import { ShoppingList } from "@/components/ShoppingList";
@@ -67,7 +68,10 @@ function loadGoal(): Goal {
     const raw = localStorage.getItem(GOAL_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
     if (parsed && Number(parsed.kcal) > 0 && Number(parsed.protein) > 0) {
-      return { kcal: Number(parsed.kcal), protein: Number(parsed.protein) };
+      const goal: Goal = { kcal: Number(parsed.kcal), protein: Number(parsed.protein) };
+      if (Number(parsed.fat) > 0) goal.fat = Number(parsed.fat);
+      if (Number(parsed.carbs) > 0) goal.carbs = Number(parsed.carbs);
+      return goal;
     }
   } catch {
     /* fall through to the default */
@@ -118,7 +122,8 @@ function Planner({
   const [picker, setPicker] = useState<{ day: number; meal: Meal; index: number | null; servings: number } | null>(null);
   const [showList, setShowList] = useState(false);
   const [editGoal, setEditGoal] = useState(false);
-  const [goalDraft, setGoalDraft] = useState({ kcal: "", protein: "" });
+  const [showCalc, setShowCalc] = useState(false);
+  const [goalDraft, setGoalDraft] = useState({ kcal: "", protein: "", fat: "", carbs: "" });
   const [drag, setDrag] = useState<DishRef | null>(null);
   // a meal (its key) or one dish of a meal (`${key}#${index}`) that a dragged dish is hovering over
   const [overKey, setOverKey] = useState<string | null>(null);
@@ -337,15 +342,20 @@ function Planner({
           </div>
           <Bar value={tt.protein} goal={goal.protein} warn={false} />
         </div>
-        <div className="space-y-0.5 opacity-80">
-          <div className="flex justify-between gap-1">
-            <span>{strings.carbs}</span>
-            <span className="font-medium">{strings.plannerGrams(tt.carbs)}</span>
+        {/* carbs and fat only get a bar when the goal has a target for them (set with the calculator or typed in) */}
+        <div>
+          <div className="mb-0.5 flex justify-between">
+            <span className="font-medium">{strings.plannerCarbsG(tt.carbs)}</span>
+            {goal.carbs ? <span className="opacity-50">{goal.carbs}</span> : null}
           </div>
-          <div className="flex justify-between gap-1">
-            <span>{strings.fat}</span>
-            <span className="font-medium">{strings.plannerGrams(tt.fat)}</span>
+          {goal.carbs ? <Bar value={tt.carbs} goal={goal.carbs} warn={false} /> : null}
+        </div>
+        <div>
+          <div className="mb-0.5 flex justify-between">
+            <span className="font-medium">{strings.plannerFatG(tt.fat)}</span>
+            {goal.fat ? <span className="opacity-50">{goal.fat}</span> : null}
           </div>
+          {goal.fat ? <Bar value={tt.fat} goal={goal.fat} warn={false} /> : null}
         </div>
       </div>
     );
@@ -356,21 +366,31 @@ function Planner({
     if (planned === 0 || window.confirm(strings.plannerClearConfirm)) savePlan({});
   };
 
+  const applyGoal = (next: Goal) => {
+    setGoal(next);
+    try {
+      localStorage.setItem(GOAL_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  };
   const openGoalEditor = () => {
-    setGoalDraft({ kcal: String(goal.kcal), protein: String(goal.protein) });
+    setGoalDraft({ kcal: String(goal.kcal), protein: String(goal.protein), fat: goal.fat ? String(goal.fat) : "", carbs: goal.carbs ? String(goal.carbs) : "" });
     setEditGoal(true);
   };
   const saveGoal = () => {
     const kcal = Math.round(Number(goalDraft.kcal));
     const protein = Math.round(Number(goalDraft.protein));
-    if (kcal >= 500 && kcal <= 10000 && protein >= 10 && protein <= 500) {
-      const next = { kcal, protein };
-      setGoal(next);
-      try {
-        localStorage.setItem(GOAL_KEY, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
+    // fat and carbs are optional: empty = no target for them
+    const fat = goalDraft.fat.trim() === "" ? undefined : Math.round(Number(goalDraft.fat));
+    const carbs = goalDraft.carbs.trim() === "" ? undefined : Math.round(Number(goalDraft.carbs));
+    const fatOk = fat === undefined || (fat >= 10 && fat <= 400);
+    const carbsOk = carbs === undefined || (carbs >= 10 && carbs <= 1000);
+    if (kcal >= 500 && kcal <= 10000 && protein >= 10 && protein <= 500 && fatOk && carbsOk) {
+      const next: Goal = { kcal, protein };
+      if (fat !== undefined) next.fat = fat;
+      if (carbs !== undefined) next.carbs = carbs;
+      applyGoal(next);
       setEditGoal(false);
     }
   };
@@ -446,15 +466,43 @@ function Planner({
               />
               g {strings.protein.toLowerCase()}
             </label>
+            <label className="flex items-center gap-1">
+              <input
+                type="number"
+                min={10}
+                max={400}
+                value={goalDraft.fat}
+                onChange={(e) => setGoalDraft((g) => ({ ...g, fat: e.target.value }))}
+                className="w-16 rounded-md border border-black/15 dark:border-white/25 bg-transparent px-2 py-1"
+                aria-label={strings.fat}
+              />
+              g {strings.fat.toLowerCase()}
+            </label>
+            <label className="flex items-center gap-1">
+              <input
+                type="number"
+                min={10}
+                max={1000}
+                value={goalDraft.carbs}
+                onChange={(e) => setGoalDraft((g) => ({ ...g, carbs: e.target.value }))}
+                className="w-16 rounded-md border border-black/15 dark:border-white/25 bg-transparent px-2 py-1"
+                aria-label={strings.carbs}
+              />
+              g {strings.carbs.toLowerCase()}
+            </label>
             <button type="submit" className="rounded-full bg-foreground px-3 py-1 text-background">
               {strings.plannerSave}
             </button>
           </form>
         ) : (
           <div>
-            {strings.plannerGoal(goal.kcal, goal.protein)}{" "}
+            {strings.plannerGoal(goal.kcal, goal.protein, goal.fat, goal.carbs)}{" "}
             <button type="button" onClick={openGoalEditor} className="text-accent hover:underline">
               {strings.plannerEditGoal}
+            </button>
+            {" · "}
+            <button type="button" onClick={() => setShowCalc(true)} className="text-accent hover:underline">
+              {strings.calcOpen}
             </button>
           </div>
         )}
@@ -537,6 +585,17 @@ function Planner({
         <span className="hidden md:inline">{strings.plannerDragHint} </span>
         {strings.plannerNutritionNote} {strings.plannerWeightNote} {strings.plannerSavedNote}
       </p>
+
+      {showCalc && (
+        <GoalCalculator
+          locale={locale}
+          onClose={() => setShowCalc(false)}
+          onApply={(next) => {
+            applyGoal(next);
+            setShowCalc(false);
+          }}
+        />
+      )}
 
       {picker && (
         <PlannerPicker

@@ -8,6 +8,7 @@ import {
 } from "../src/lib/planner.ts";
 import { parseLine, aggregate, aisleOf, formatAmounts, formatNumber } from "../src/lib/shopping.ts";
 import { lineGrams, estimateServingGrams } from "../src/lib/servingWeight.ts";
+import { calcRegime, readInput } from "../src/lib/nutritionCalc.ts";
 import { detectAllergens } from "../src/lib/allergens.ts";
 
 test("weeks start on Monday", () => {
@@ -429,6 +430,43 @@ test("estimateServingGrams adds the line grams, the water dry pasta soaks up, an
   // a soup is served in a bowl even if the recipe leaves the water out of its list
   assert.equal(estimateServingGrams([{ text: "100g lentils", name: "lentils" }], 4, true), 250);
   assert.ok(estimateServingGrams([{ text: "100g lentils", name: "lentils" }], 4, false) < 100);
+});
+
+test("calculator: calories from Mifflin-St Jeor x activity, macros from body weight", () => {
+  const man = { sex: "male", age: 30, heightCm: 180, weightKg: 80, activity: "moderate", aim: "maintain" };
+  // resting 10*80 + 6.25*180 - 5*30 + 5 = 1780; x 1.55 = 2759
+  const m = calcRegime(man);
+  assert.deepEqual([m.bmr, m.tdee, m.kcal], [1780, 2760, 2760]);
+  assert.equal(m.protein, 130); // 1.6 g per kg
+  assert.equal(m.fat, 85); // ~27 % of the calories
+  assert.equal(m.carbs, 370); // the rest
+  assert.ok(Math.abs(m.protein * 4 + m.fat * 9 + m.carbs * 4 - m.kcal) <= 30); // the macros add up to the calories
+  // the woman's formula is 166 kcal lower at the same numbers
+  assert.equal(calcRegime({ ...man, sex: "female" }).bmr, 1610);
+  // losing weight is 20 % under maintenance with more protein, gaining is 10 % over
+  const lose = calcRegime({ ...man, aim: "lose" });
+  assert.equal(lose.kcal, 2210);
+  assert.equal(lose.protein, 160);
+  assert.equal(calcRegime({ ...man, aim: "gain" }).kcal, 3030);
+  // a small person who diets is not taken under 1200 (women) / 1500 (men) kcal
+  const small = calcRegime({ sex: "female", age: 30, heightCm: 165, weightKg: 50, activity: "sedentary", aim: "lose" });
+  assert.equal(small.kcal, 1200);
+  assert.equal(small.floored, true);
+  assert.equal(calcRegime(man).floored, false);
+  // very heavy: protein stays within a third of the calories, water is capped
+  const heavy = calcRegime({ sex: "male", age: 55, heightCm: 175, weightKg: 120, activity: "sedentary", aim: "lose" });
+  assert.ok(heavy.protein * 4 <= heavy.kcal * 0.36);
+  assert.equal(heavy.waterL, 3.5);
+});
+
+test("calculator: the form is only read when everything is filled in with adult values", () => {
+  const ok = { sex: "female", age: "34", heightCm: "168", weightKg: "62,5", activity: "light", aim: "lose" };
+  assert.deepEqual(readInput(ok), { sex: "female", age: 34, heightCm: 168, weightKg: 62.5, activity: "light", aim: "lose" }); // comma as decimal sign
+  assert.equal(readInput({ ...ok, age: "" }), null);
+  assert.equal(readInput({ ...ok, age: "17" }), null); // adults only
+  assert.equal(readInput({ ...ok, weightKg: "20" }), null);
+  assert.equal(readInput({ ...ok, heightCm: "abc" }), null);
+  assert.equal(readInput({ ...ok, activity: "extreme" }), null);
 });
 
 // ingredient lines as [text, canonical name]
