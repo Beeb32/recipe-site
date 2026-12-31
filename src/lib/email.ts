@@ -12,11 +12,11 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string) {
   }
 
   await resend.emails.send({
-    from: process.env.EMAIL_FROM ?? "What to cook <onboarding@resend.dev>",
+    from: process.env.EMAIL_FROM ?? "Howlish <onboarding@resend.dev>",
     to,
     subject: "Reset your password",
     html: `
-      <p>Someone requested a password reset for your What to cook account.</p>
+      <p>Someone requested a password reset for your Howlish account.</p>
       <p><a href="${resetUrl}">Click here to choose a new password</a>. This link expires in 1 hour.</p>
       <p>If you didn't request this, you can safely ignore this email.</p>
     `,

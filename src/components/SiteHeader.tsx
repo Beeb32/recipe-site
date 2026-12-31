@@ -14,10 +14,8 @@ export async function SiteHeader() {
   return (
     <header className="border-b border-black/10 dark:border-white/10 sticky top-0 z-20 bg-background/85 backdrop-blur">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-3">
-        <Link href="/" aria-label="What to cook" className="font-serif font-semibold tracking-tight leading-none text-[15px] min-[420px]:text-xl whitespace-nowrap">
-          What <i className="font-medium text-accent">to</i>
-          {/* On the narrowest phones the name takes two lines so the menu still fits. */}
-          <br className="min-[420px]:hidden" /> cook
+        <Link href="/" aria-label="Howlish" className="font-serif font-semibold tracking-tight leading-none text-lg min-[420px]:text-xl whitespace-nowrap">
+          Howl<i className="font-medium text-accent">ish</i>
         </Link>
         <nav className="flex items-center gap-x-3 sm:gap-x-5 text-sm font-medium">
           <Link href="/planner" title={strings.plannerNavLink} className="flex items-center gap-1.5 hover:text-accent transition-colors whitespace-nowrap">

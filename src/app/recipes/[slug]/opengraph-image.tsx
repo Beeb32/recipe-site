@@ -38,7 +38,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             display: "flex",
           }}
         >
-          {recipe?.title ?? "What to cook"}
+          {recipe?.title ?? "Howlish"}
         </div>
       </div>
     ),
