@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import type { RecipeCardData } from "@/lib/recipes";
 import type { Locale } from "@/lib/locale";
@@ -8,14 +8,26 @@ import { t, tagLabel } from "@/lib/i18n";
 import { RecipeCard } from "@/components/RecipeCard";
 import { Icon } from "@/components/Icons";
 
-// Filter steps chosen from the real data (median ~390 kcal, protein 0-37+ g across 698 recipes).
-const CALORIE_STEPS = [300, 450, 600, 800];
+// Filter steps chosen from the real data (828 recipes, 2027-01): a third are ready in 30 min and
+// 85% in 90; the median is ~390 kcal per serving, protein 0-37+ g.
+const TIME_STEPS = [15, 30, 45, 60, 90];
+const CALORIE_STEPS = [200, 300, 400, 500, 600, 800];
 const PROTEIN_STEPS = [15, 25, 35];
-// The one-click filters under the search field.
-const QUICK_TIME = 30;
-const QUICK_CALORIES = 450;
-const QUICK_PROTEIN = 25;
 const TAG_PREVIEW_COUNT = 14;
+// Tags that say what kind of dish it is. Every other tag names a cuisine ("italian", "bulgarian"),
+// so a cuisine added with new recipes shows up in the cuisine menu by itself.
+const DISH_TAGS = new Set([
+  "breakfast", "lunch", "dinner", "dessert", "baking", "snack", "salad", "soup", "appetizer", "sandwich",
+  "vegetarian", "vegan", "quick", "ninja",
+]);
+// Cuisines with at least this many recipes are listed first in the menu.
+const POPULAR_CUISINE_MIN = 10;
+
+// Phones: each dropdown fills its grid cell. Wider screens: as wide as its text, in one row.
+const dropdown = (on: boolean) =>
+  `relative flex min-w-0 items-center rounded-lg border text-[13px] transition-colors focus-within:border-accent sm:inline-flex ${
+    on ? "border-accent" : "border-black/10 dark:border-white/12"
+  }`;
 // Recipes listed at first, and added by each click on "Show more recipes".
 const PAGE_SIZE = 20;
 
@@ -28,7 +40,50 @@ const select = "rounded-lg border border-black/10 dark:border-white/12 bg-card p
 
 // The search and filters live in the address (?q=домат,лук&kcal=450&n=40), so "Back" from a
 // recipe returns to the same results, and a search can be shared as a link.
-const PARAM = { terms: "q", tag: "tag", time: "time", calories: "kcal", protein: "protein", shown: "n" } as const;
+const PARAM = {
+  terms: "q",
+  cuisine: "cuisine",
+  tag: "tag",
+  time: "time",
+  calories: "kcal",
+  protein: "protein",
+  shown: "n",
+} as const;
+
+// One labelled dropdown in the row under the search field: "Време: До 30 мин ▾".
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  children,
+  className = "",
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <label className={`${dropdown(value !== "")} ${className}`}>
+      {/* On phones a chosen value speaks for itself ("До 400 kcal"), so its label is left to screen readers. */}
+      <span className={`shrink-0 pl-3 ${value ? "opacity-70 max-sm:sr-only" : "opacity-55"}`}>{label}:</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        // field-sizing: as wide as the chosen option, not the longest one in the list (where supported).
+        className={`min-w-0 flex-1 appearance-none cursor-pointer truncate bg-transparent py-1.5 pr-8 outline-none sm:flex-none sm:pl-1 sm:[field-sizing:content] ${
+          value ? "pl-3 font-semibold text-foreground" : "pl-1 opacity-80"
+        } [&>option]:bg-card [&>optgroup]:bg-card`}
+      >
+        {children}
+      </select>
+      <svg aria-hidden viewBox="0 0 12 12" className="pointer-events-none absolute right-2.5 h-3 w-3 opacity-60">
+        <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    </label>
+  );
+}
 
 function numberParam(value: string | null): number | null {
   const n = Number(value);
@@ -58,7 +113,11 @@ export function RecipeBrowser({
   });
   const [activeTag, setActiveTag] = useState<string | null>(() => {
     const tag = params.get(PARAM.tag);
-    return tag && allTags.includes(tag) ? tag : null;
+    return tag && allTags.includes(tag) && DISH_TAGS.has(tag) ? tag : null;
+  });
+  const [cuisine, setCuisine] = useState<string | null>(() => {
+    const tag = params.get(PARAM.cuisine);
+    return tag && allTags.includes(tag) && !DISH_TAGS.has(tag) ? tag : null;
   });
   const [maxTime, setMaxTime] = useState<number | null>(() => numberParam(params.get(PARAM.time)));
   const [maxCalories, setMaxCalories] = useState<number | null>(() => numberParam(params.get(PARAM.calories)));
@@ -67,9 +126,31 @@ export function RecipeBrowser({
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
 
-  // "ninja" has its own one-click filter, so it is not repeated among the categories.
-  const categories = allTags.filter((tag) => tag !== "ninja");
+  // Kinds of dish go under "More filters"; cuisines get their own menu.
+  const categories = allTags.filter((tag) => DISH_TAGS.has(tag));
   const visibleTags = tagsExpanded ? categories : categories.slice(0, TAG_PREVIEW_COUNT);
+
+  // Cuisines with their recipe counts: the big ones first, then the rest from A to Z in the page's language.
+  const cuisineMenu = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const recipe of recipes) {
+      for (const tag of recipe.tags) {
+        if (!DISH_TAGS.has(tag)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+    }
+    const label = (tag: string) => {
+      const text = tagLabel(locale, tag);
+      return locale === "en"
+        ? text.replace(/\b\w/g, (letter) => letter.toUpperCase())
+        : text.charAt(0).toUpperCase() + text.slice(1);
+    };
+    const all = [...counts].map(([tag, count]) => ({ tag, count, label: label(tag) }));
+    const popular = all.filter((c) => c.count >= POPULAR_CUISINE_MIN).sort((a, b) => b.count - a.count);
+    const other = all
+      .filter((c) => c.count < POPULAR_CUISINE_MIN)
+      .sort((a, b) => a.label.localeCompare(b.label, locale));
+    return { popular, other };
+  }, [recipes, locale]);
 
   // Every term matches a recipe's name/description or one of its ingredients. The text still being
   // typed counts as a term too, so results filter live; Enter or a comma keeps it as a chip.
@@ -112,7 +193,12 @@ export function RecipeBrowser({
   const loading = effectiveTerms.some((term) => !ingredientMatches.has(term));
 
   const hasActiveFilters =
-    effectiveTerms.length > 0 || activeTag !== null || maxTime !== null || maxCalories !== null || minProtein !== null;
+    effectiveTerms.length > 0 ||
+    cuisine !== null ||
+    activeTag !== null ||
+    maxTime !== null ||
+    maxCalories !== null ||
+    minProtein !== null;
 
   const filtered = useMemo(() => {
     // While a longer word is still being looked up, keep showing what its beginning matched.
@@ -132,18 +218,19 @@ export function RecipeBrowser({
           r.description.toLowerCase().includes(term) ||
           (ingredients?.has(r.slug) ?? false),
       );
+      const matchesCuisine = !cuisine || r.tags.includes(cuisine);
       const matchesTag = !activeTag || r.tags.includes(activeTag);
       const matchesTime = !maxTime || r.cookTimeMinutes <= maxTime;
       // A recipe without a nutrition estimate can't be said to fit, so an active nutrition filter hides it.
       const matchesCalories = !maxCalories || (r.caloriesPerServing != null && r.caloriesPerServing <= maxCalories);
       const matchesProtein = !minProtein || (r.proteinG != null && r.proteinG >= minProtein);
-      return matchesTerms && matchesTag && matchesTime && matchesCalories && matchesProtein;
+      return matchesTerms && matchesCuisine && matchesTag && matchesTime && matchesCalories && matchesProtein;
     });
 
     // Recipes using the most of the searched ingredients come first (helps use up a surplus).
     const rank = (slug: string) => sets.reduce((sum, { ingredients }) => sum + (ingredients?.get(slug) ?? 0), 0);
     return sets.length > 0 ? [...matches].sort((a, b) => rank(b.slug) - rank(a.slug)) : matches;
-  }, [recipes, effectiveTerms, activeTag, maxTime, maxCalories, minProtein, ingredientMatches]);
+  }, [recipes, effectiveTerms, cuisine, activeTag, maxTime, maxCalories, minProtein, ingredientMatches]);
 
   // With nothing chosen, showing every recipe at once would be a heavy, unfocused first view,
   // so only the newest 20 are listed; any search or filter looks through all of them.
@@ -153,7 +240,7 @@ export function RecipeBrowser({
   );
   const source = hasActiveFilters ? filtered : newestFirst;
   // The count belongs to the search/filter it was raised for, so a new search starts again from the first page.
-  const filterKey = [termsKey, activeTag, maxTime, maxCalories, minProtein].join("|");
+  const filterKey = [termsKey, cuisine, activeTag, maxTime, maxCalories, minProtein].join("|");
   const [extra, setExtra] = useState(() => ({ key: filterKey, count: numberParam(params.get(PARAM.shown)) ?? PAGE_SIZE }));
   if (extra.key !== filterKey) setExtra({ key: filterKey, count: PAGE_SIZE });
   const shown = extra.key === filterKey ? extra.count : PAGE_SIZE;
@@ -164,6 +251,7 @@ export function RecipeBrowser({
   useEffect(() => {
     const next = new URLSearchParams();
     if (effectiveTerms.length > 0) next.set(PARAM.terms, effectiveTerms.join(","));
+    if (cuisine) next.set(PARAM.cuisine, cuisine);
     if (activeTag) next.set(PARAM.tag, activeTag);
     if (maxTime) next.set(PARAM.time, String(maxTime));
     if (maxCalories) next.set(PARAM.calories, String(maxCalories));
@@ -175,7 +263,7 @@ export function RecipeBrowser({
     }
     // termsKey stands for effectiveTerms (a new array on every render).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [termsKey, activeTag, maxTime, maxCalories, minProtein, shown]);
+  }, [termsKey, cuisine, activeTag, maxTime, maxCalories, minProtein, shown]);
 
   function addTerm() {
     if (pending && !terms.includes(pending)) setTerms((prev) => [...prev, pending]);
@@ -200,6 +288,7 @@ export function RecipeBrowser({
   function clearAllFilters() {
     setQuery("");
     setTerms([]);
+    setCuisine(null);
     setActiveTag(null);
     setMaxTime(null);
     setMaxCalories(null);
@@ -249,85 +338,80 @@ export function RecipeBrowser({
           </div>
         )}
 
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={clearAllFilters}
-            aria-pressed={!hasActiveFilters}
-            className={chip(!hasActiveFilters)}
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <FilterSelect
+            label={strings.filterTime}
+            value={maxTime ? String(maxTime) : ""}
+            onChange={(value) => setMaxTime(value ? Number(value) : null)}
           >
-            {strings.allTag}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMaxTime(maxTime === QUICK_TIME ? null : QUICK_TIME)}
-            aria-pressed={maxTime === QUICK_TIME}
-            className={chip(maxTime === QUICK_TIME)}
+            <option value="">{strings.filterAny}</option>
+            {TIME_STEPS.map((n) => (
+              <option key={n} value={n}>{strings.upToMinutes(n)}</option>
+            ))}
+          </FilterSelect>
+          <FilterSelect
+            label={strings.filterCalories}
+            value={maxCalories ? String(maxCalories) : ""}
+            onChange={(value) => setMaxCalories(value ? Number(value) : null)}
           >
-            {strings.thirtyMinOrLess}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMaxCalories(maxCalories === QUICK_CALORIES ? null : QUICK_CALORIES)}
-            aria-pressed={maxCalories === QUICK_CALORIES}
-            className={chip(maxCalories === QUICK_CALORIES)}
-          >
-            {strings.caloriesUnder(QUICK_CALORIES)}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMinProtein(minProtein === QUICK_PROTEIN ? null : QUICK_PROTEIN)}
-            aria-pressed={minProtein === QUICK_PROTEIN}
-            className={chip(minProtein === QUICK_PROTEIN)}
-          >
-            {strings.highProtein}
-          </button>
-          {allTags.includes("ninja") && (
+            <option value="">{strings.filterAny}</option>
+            {CALORIE_STEPS.map((n) => (
+              <option key={n} value={n}>{strings.upToCalories(n)}</option>
+            ))}
+          </FilterSelect>
+          {/* Phones: cuisine and "More filters" share the second row. */}
+          <div className="col-span-2 flex gap-2 sm:contents">
+            {(cuisineMenu.popular.length > 0 || cuisineMenu.other.length > 0) && (
+              <FilterSelect
+                label={strings.filterCuisine}
+                value={cuisine ?? ""}
+                onChange={(value) => setCuisine(value || null)}
+                className="flex-1 sm:flex-none"
+              >
+                <option value="">{strings.filterAny}</option>
+                {cuisineMenu.popular.length > 0 && (
+                  <optgroup label={strings.cuisinesPopular}>
+                    {cuisineMenu.popular.map((c) => (
+                      <option key={c.tag} value={c.tag}>{`${c.label} (${c.count})`}</option>
+                    ))}
+                  </optgroup>
+                )}
+                {cuisineMenu.other.length > 0 && (
+                  <optgroup label={strings.cuisinesOther}>
+                    {cuisineMenu.other.map((c) => (
+                      <option key={c.tag} value={c.tag}>{`${c.label} (${c.count})`}</option>
+                    ))}
+                  </optgroup>
+                )}
+              </FilterSelect>
+            )}
             <button
               type="button"
-              onClick={() => setActiveTag(activeTag === "ninja" ? null : "ninja")}
-              aria-pressed={activeTag === "ninja"}
-              className={chip(activeTag === "ninja")}
+              onClick={() => setFiltersOpen((open) => !open)}
+              aria-expanded={filtersOpen}
+              className={`${chip(filtersOpen || activeTag !== null || minProtein !== null)} shrink-0 whitespace-nowrap`}
             >
-              {tagLabel(locale, "ninja")}
+              {strings.moreFilters} {filtersOpen ? "▴" : "▾"}
+            </button>
+          </div>
+          {/* Only when there is something to clear: words in the search or any filter. On phones it gets its own row. */}
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="col-span-2 inline-flex items-center gap-1.5 justify-self-start rounded-lg px-2 py-1.5 text-[13px] opacity-70 transition hover:text-accent hover:opacity-100"
+            >
+              <svg aria-hidden viewBox="0 0 12 12" className="h-3 w-3">
+                <path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+              {strings.clearAll}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setFiltersOpen((open) => !open)}
-            aria-expanded={filtersOpen}
-            className={chip(filtersOpen || (activeTag !== null && activeTag !== "ninja"))}
-          >
-            {strings.moreFilters} {filtersOpen ? "▴" : "▾"}
-          </button>
         </div>
 
         {filtersOpen && (
           <div className="mt-3 max-w-3xl rounded-xl border border-black/10 dark:border-white/10 p-4">
             <div className="flex flex-wrap gap-3">
-              <select
-                value={maxTime ?? ""}
-                onChange={(e) => setMaxTime(e.target.value ? Number(e.target.value) : null)}
-                aria-label={strings.anyCookTime}
-                className={select}
-              >
-                <option value="">{strings.anyCookTime}</option>
-                <option value="15">{strings.fifteenMinOrLess}</option>
-                <option value="30">{strings.thirtyMinOrLess}</option>
-                <option value="60">{strings.oneHourOrLess}</option>
-              </select>
-              <select
-                value={maxCalories ?? ""}
-                onChange={(e) => setMaxCalories(e.target.value ? Number(e.target.value) : null)}
-                aria-label={strings.estimatedNutrition}
-                title={strings.estimatedNutrition}
-                className={select}
-              >
-                <option value="">{strings.anyCalories}</option>
-                {CALORIE_STEPS.map((n) => (
-                  <option key={n} value={n}>{strings.caloriesUnder(n)}</option>
-                ))}
-              </select>
               <select
                 value={minProtein ?? ""}
                 onChange={(e) => setMinProtein(e.target.value ? Number(e.target.value) : null)}
@@ -370,12 +454,7 @@ export function RecipeBrowser({
       <div ref={resultsRef} id="recipes" className="scroll-mt-20 border-t border-black/10 dark:border-white/10 pt-7">
         {!hasActiveFilters && <h2 className="text-2xl font-semibold tracking-tight mb-4">{strings.newlyAdded}</h2>}
         {hasActiveFilters && (
-          <div className="flex items-center gap-4 mb-4 text-sm">
-            <span className="opacity-70">{strings.resultsCount(filtered.length)}</span>
-            <button type="button" onClick={clearAllFilters} className="underline opacity-70 hover:opacity-100">
-              {strings.clearFilters}
-            </button>
-          </div>
+          <p className="mb-4 text-sm opacity-70">{strings.resultsCount(filtered.length)}</p>
         )}
 
         {displayed.length === 0 ? (
