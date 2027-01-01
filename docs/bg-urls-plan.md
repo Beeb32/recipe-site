@@ -25,9 +25,9 @@ Work happens on the `bg-urls` branch. Nothing goes live until the owner says „
       descriptions, og:locale, `inLanguage` in the recipe JSON-LD, both versions in the sitemap,
       robots also blocks `/bg/login`, `/bg/signup`, `/bg/favorites`
 - [ ] 4. Check and publish. Done 2027-01-01: EN/BG pages, head tags, sitemap (1658 URLs),
-      EN/BG toggle, in-site navigation, production build. Still to do: phone width, a real
-      login from a /bg page (owner), show the owner, „качи“ (merge into main + push), then
-      resubmit the sitemap in Search Console
+      EN/BG toggle, in-site navigation, production build, phone width. Shown to the owner.
+      Still to do: „качи“ (merge bg-urls into main + push), a real login from a /bg page
+      on the live site, then resubmit the sitemap in Search Console
 
 ## Notes
 
