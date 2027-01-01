@@ -21,6 +21,8 @@ export async function SiteHeader() {
           {/* On narrow phones only the badge shows, so the menu still fits (the address bar already shows howlish.com). */}
           <span className="hidden min-[412px]:inline">
             Howl<i className="font-medium text-accent">ish</i>
+            {/* Trademark notice: a national application for the word mark was filed on 2027-01-01. Switch to ® only after registration. */}
+            <sup aria-hidden="true" className="relative -top-[0.9em] ml-0.5 align-baseline font-sans text-[0.42em] font-medium opacity-60">™</sup>
           </span>
         </Link>
         <nav className="flex items-center gap-x-3 sm:gap-x-5 text-sm font-medium">
