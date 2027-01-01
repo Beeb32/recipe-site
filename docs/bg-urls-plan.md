@@ -24,10 +24,10 @@ Work happens on the `bg-urls` branch. Nothing goes live until the owner says „
 - [x] 3. Google: canonical + hreflang (en, bg, x-default) per page, Bulgarian titles and
       descriptions, og:locale, `inLanguage` in the recipe JSON-LD, both versions in the sitemap,
       robots also blocks `/bg/login`, `/bg/signup`, `/bg/favorites`
-- [ ] 4. Check and publish. Done 2027-01-01: EN/BG pages, head tags, sitemap (1658 URLs),
-      EN/BG toggle, in-site navigation, production build, phone width. Shown to the owner.
-      Still to do: „качи“ (merge bg-urls into main + push), a real login from a /bg page
-      on the live site, then resubmit the sitemap in Search Console
+- [x] 4. Check and publish. Checked locally 2027-01-01 (EN/BG pages, head tags, sitemap
+      1658 URLs, toggle, in-site navigation, production build, phone width), approved with
+      „качи“ and live on howlish.com the same evening. Left for the owner: resubmit
+      sitemap.xml in Search Console and try a real login from a /bg page.
 
 ## Notes
 
