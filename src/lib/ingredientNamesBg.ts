@@ -567,6 +567,7 @@ export const INGREDIENT_NAMES_BG: Record<string, string> = {
   "pork bones": "Свински кости",
   "pork chicken broth": "Свински и пилешки бульон",
   "pork chops": "Свински пържоли",
+  "pork fatback": "Свинска сланина",
   "pork jowl": "Свинска буза",
   "pork knuckle": "Свински джолан",
   "pork loin": "Свинско филе",

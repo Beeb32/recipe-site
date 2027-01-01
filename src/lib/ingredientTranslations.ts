@@ -378,6 +378,7 @@ export const ingredientTranslationsBg: Record<string, string[]> = {
   pork: ["свинско"],
   "pork belly": ["свинска гърда"],
   "pork chops": ["свински пържоли"],
+  "pork fatback": ["свинска сланина", "сланина"],
   "pork knuckle": ["свински джолан", "джолан"],
   "pork ribs": ["свински ребра"],
   "pork shoulder": ["свинска плешка"],
