@@ -5,7 +5,7 @@ import { localePath, stripLocale } from "@/lib/localePath";
 
 // Switching language opens the same page at its address in the other language
 // (/recipes/x <-> /bg/recipes/x) and remembers the choice for next time.
-function setLocale(locale: Locale) {
+export function setLocale(locale: Locale) {
   document.cookie = `locale=${locale}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
   const { pathname, search, hash } = window.location;
   window.location.assign(localePath(locale, stripLocale(pathname)) + search + hash);
