@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import type { RecipeCardData } from "@/lib/recipes";
 import type { Locale } from "@/lib/locale";
 import { t, tagLabel } from "@/lib/i18n";
@@ -25,6 +26,19 @@ const chip = (on: boolean) =>
 
 const select = "rounded-lg border border-black/10 dark:border-white/12 bg-card px-3 py-2 text-sm outline-none focus:border-accent";
 
+// The search and filters live in the address (?q=домат,лук&kcal=450&n=40), so "Back" from a
+// recipe returns to the same results, and a search can be shared as a link.
+const PARAM = { terms: "q", tag: "tag", time: "time", calories: "kcal", protein: "protein", shown: "n" } as const;
+
+function numberParam(value: string | null): number | null {
+  const n = Number(value);
+  return value && Number.isInteger(n) && n > 0 ? n : null;
+}
+
+// Ingredient lookups already made in this visit. It outlives the page, so coming back from a
+// recipe shows the full results at once instead of looking every word up again.
+const ingredientCache = new Map<string, Map<string, number>>();
+
 export function RecipeBrowser({
   recipes,
   allTags,
@@ -35,12 +49,20 @@ export function RecipeBrowser({
   locale: Locale;
 }) {
   const strings = t(locale);
+  // Read once, when the page opens: from then on the page writes the address, not the other way round.
+  const params = useSearchParams();
   const [query, setQuery] = useState("");
-  const [terms, setTerms] = useState<string[]>([]);
-  const [activeTag, setActiveTag] = useState<string | null>(null);
-  const [maxTime, setMaxTime] = useState<number | null>(null);
-  const [maxCalories, setMaxCalories] = useState<number | null>(null);
-  const [minProtein, setMinProtein] = useState<number | null>(null);
+  const [terms, setTerms] = useState<string[]>(() => {
+    const words = (params.get(PARAM.terms) ?? "").split(",").map((word) => word.trim().toLowerCase());
+    return [...new Set(words.filter(Boolean))];
+  });
+  const [activeTag, setActiveTag] = useState<string | null>(() => {
+    const tag = params.get(PARAM.tag);
+    return tag && allTags.includes(tag) ? tag : null;
+  });
+  const [maxTime, setMaxTime] = useState<number | null>(() => numberParam(params.get(PARAM.time)));
+  const [maxCalories, setMaxCalories] = useState<number | null>(() => numberParam(params.get(PARAM.calories)));
+  const [minProtein, setMinProtein] = useState<number | null>(() => numberParam(params.get(PARAM.protein)));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -59,7 +81,7 @@ export function RecipeBrowser({
 
   // Ingredient matching runs server-side (the ingredient index is too heavy to send to every visitor):
   // for each term, slug -> total matched quantity, used both to include a recipe and to rank it.
-  const [ingredientMatches, setIngredientMatches] = useState<Map<string, Map<string, number>>>(new Map());
+  const [ingredientMatches, setIngredientMatches] = useState<Map<string, Map<string, number>>>(() => new Map(ingredientCache));
   const termsKey = effectiveTerms.join("\0");
 
   useEffect(() => {
@@ -76,6 +98,7 @@ export function RecipeBrowser({
           .then((data: { results: { slug: string; rank: number }[] } | null) => {
             if (!data) return;
             const found = new Map(data.results.map((r) => [r.slug, r.rank]));
+            ingredientCache.set(term, found);
             setIngredientMatches((prev) => new Map(prev).set(term, found));
           })
           .catch(() => {});
@@ -131,10 +154,28 @@ export function RecipeBrowser({
   const source = hasActiveFilters ? filtered : newestFirst;
   // The count belongs to the search/filter it was raised for, so a new search starts again from the first page.
   const filterKey = [termsKey, activeTag, maxTime, maxCalories, minProtein].join("|");
-  const [extra, setExtra] = useState({ key: filterKey, count: PAGE_SIZE });
+  const [extra, setExtra] = useState(() => ({ key: filterKey, count: numberParam(params.get(PARAM.shown)) ?? PAGE_SIZE }));
   if (extra.key !== filterKey) setExtra({ key: filterKey, count: PAGE_SIZE });
   const shown = extra.key === filterKey ? extra.count : PAGE_SIZE;
   const displayed = source.slice(0, shown);
+
+  // Keep the address in step with what is on screen. replaceState swaps the current history
+  // entry instead of adding one per keystroke, so "Back" still leaves the page in one step.
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (effectiveTerms.length > 0) next.set(PARAM.terms, effectiveTerms.join(","));
+    if (activeTag) next.set(PARAM.tag, activeTag);
+    if (maxTime) next.set(PARAM.time, String(maxTime));
+    if (maxCalories) next.set(PARAM.calories, String(maxCalories));
+    if (minProtein) next.set(PARAM.protein, String(minProtein));
+    if (shown > PAGE_SIZE) next.set(PARAM.shown, String(shown));
+    const search = next.toString() ? `?${next.toString()}` : "";
+    if (search !== window.location.search) {
+      window.history.replaceState(null, "", `${window.location.pathname}${search}${window.location.hash}`);
+    }
+    // termsKey stands for effectiveTerms (a new array on every render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [termsKey, activeTag, maxTime, maxCalories, minProtein, shown]);
 
   function addTerm() {
     if (pending && !terms.includes(pending)) setTerms((prev) => [...prev, pending]);
