@@ -638,6 +638,17 @@ const tagLabels: Record<Locale, Record<string, string>> = {
     hungarian: "унгарско",
     portuguese: "португалско",
     egyptian: "египетско",
+    bulgarian: "българско",
+    "middle eastern": "близкоизточно",
+    taiwanese: "тайванско",
+    austrian: "австрийско",
+    canadian: "канадско",
+    danish: "датско",
+    pakistani: "пакистанско",
+    azerbaijani: "азербайджанско",
+    venezuelan: "венецуелско",
+    australian: "австралийско",
+    singaporean: "сингапурско",
   },
 };
 

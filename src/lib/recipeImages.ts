@@ -184,6 +184,7 @@ export const RECIPES_WITH_IMAGES: ReadonlySet<string> = new Set<string>([
   "chocolate-mousse",
   "chole-bhature",
   "chorba-ot-kiselec",
+  "chorba-sas-zelev-sok",
   "choux-pastry",
   "churros",
   "chushki-byurek",

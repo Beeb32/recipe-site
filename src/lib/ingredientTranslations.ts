@@ -436,6 +436,7 @@ export const ingredientTranslationsBg: Record<string, string[]> = {
   salt: ["сол"],
   "salt and pepper": ["сол и пипер"],
   sauerkraut: ["кисело зеле"],
+  "sauerkraut juice": ["зелев сок", "сок от кисело зеле"],
   sausage: ["наденица"],
   scallion: ["пресен лук"],
   "scotch bonnet pepper": ["чушка скоч бонет"],
