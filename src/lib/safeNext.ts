@@ -3,6 +3,8 @@
 // path on this site is accepted; anything else (another site, "//evil.com", the login pages
 // themselves) falls back to the home page.
 
+import { stripLocale } from "@/lib/localePath";
+
 const AUTH_PATHS = ["/login", "/signup", "/forgot-password", "/reset-password"];
 
 export function safeNext(value: unknown): string {
@@ -10,7 +12,7 @@ export function safeNext(value: unknown): string {
   if (value.length > 300 || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return "/";
   // Control characters (line breaks, tabs, ...) have no place in a path.
   if (/[\u0000-\u001f\u007f]/.test(value)) return "/";
-  const path = value.split(/[?#]/)[0];
+  const path = stripLocale(value.split(/[?#]/)[0]);
   if (AUTH_PATHS.includes(path)) return "/";
   return value;
 }

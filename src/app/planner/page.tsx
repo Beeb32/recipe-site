@@ -6,11 +6,29 @@ import { getFavoriteRecipesForUser } from "@/lib/favorites";
 import { t } from "@/lib/i18n";
 import type { PlanRecipe } from "@/lib/planner";
 import { MealPlanner } from "@/components/MealPlanner";
+import { languageAlternates } from "@/lib/localePath";
+import { ogLocale, plannerDescription } from "@/lib/seo";
+import { SITE_NAME } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Weekly meal planner",
-  description: "Plan breakfast, lunch and dinner for the whole week, track calories and protein, and get a shopping list.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const title = t(locale).plannerHeading;
+  const description = plannerDescription[locale];
+  const alternates = languageAlternates("/planner", locale);
+  return {
+    title,
+    description,
+    alternates,
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      title,
+      description,
+      url: alternates.canonical,
+      locale: ogLocale[locale],
+    },
+  };
+}
 
 export default async function PlannerPage() {
   const locale = await getLocale();

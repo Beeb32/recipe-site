@@ -20,6 +20,8 @@ import { RatingWidget } from "@/components/RatingWidget";
 import { authHref } from "@/lib/safeNext";
 import { CommentSection } from "@/components/CommentSection";
 import { SITE_URL } from "@/lib/site";
+import { languageAlternates, localePath } from "@/lib/localePath";
+import { ogLocale } from "@/lib/seo";
 
 // ISO 8601 duration (e.g. 1h 30m -> "PT1H30M") - the format schema.org's
 // Recipe.totalTime and Google's recipe rich results both require.
@@ -39,18 +41,20 @@ export async function generateMetadata({
   const recipe = await getRecipeBySlug(slug, locale);
   if (!recipe) return {};
 
-  const url = `${SITE_URL}/recipes/${recipe.slug}`;
+  const alternates = languageAlternates(`/recipes/${recipe.slug}`, locale);
+  const url = alternates.canonical;
   const ogImage = `${url}/opengraph-image`;
 
   return {
     title: recipe.title,
     description: recipe.description,
-    alternates: { canonical: url },
+    alternates,
     openGraph: {
       type: "article",
       title: recipe.title,
       description: recipe.description,
       url,
+      locale: ogLocale[locale],
       images: [{ url: ogImage, width: 1200, height: 630, alt: recipe.title }],
     },
     twitter: {
@@ -86,11 +90,13 @@ export default async function RecipePage({
   const toggleAction = toggleFavorite.bind(null, recipe.id, recipe.slug);
   const actionButton = "flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] transition-colors hover:border-accent";
 
-  const recipeUrl = `${SITE_URL}/recipes/${recipe.slug}`;
+  const recipeUrl = `${SITE_URL}${localePath(locale, `/recipes/${recipe.slug}`)}`;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Recipe",
     name: recipe.title,
+    url: recipeUrl,
+    inLanguage: locale,
     description: recipe.description,
     image: [`${recipeUrl}/opengraph-image`],
     datePublished: recipe.createdAt.toISOString(),
@@ -126,7 +132,7 @@ export default async function RecipePage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <Link href="/" className="inline-block text-[13px] opacity-60 hover:opacity-100 mb-3">
+      <Link href={localePath(locale, "/")} className="inline-block text-[13px] opacity-60 hover:opacity-100 mb-3">
         ← {strings.allRecipes}
       </Link>
       <h1 className="text-3xl sm:text-[40px] font-semibold tracking-tight leading-tight mb-2">{recipe.title}</h1>
@@ -156,7 +162,7 @@ export default async function RecipePage({
                 </button>
               </form>
             ) : (
-              <Link href={authHref("/login", `/recipes/${recipe.slug}`)} prefetch={false} title={strings.logInToSave} className={`${actionButton} border-black/10 dark:border-white/12`}>
+              <Link href={localePath(locale, authHref("/login", `/recipes/${recipe.slug}`))} prefetch={false} title={strings.logInToSave} className={`${actionButton} border-black/10 dark:border-white/12`}>
                 <Icon name="heart" size={15} />
                 {strings.save}
               </Link>

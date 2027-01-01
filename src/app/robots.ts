@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // Auth and account pages have nothing for search engines to index.
-      disallow: ["/login", "/signup", "/favorites"],
+      disallow: ["/login", "/signup", "/favorites", "/bg/login", "/bg/signup", "/bg/favorites"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };

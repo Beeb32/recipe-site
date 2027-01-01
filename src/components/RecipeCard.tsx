@@ -5,12 +5,13 @@ import { t } from "@/lib/i18n";
 import { DishMedia } from "@/components/DishMedia";
 import { Icon } from "@/components/Icons";
 import { CardPending } from "@/components/CardPending";
+import { localePath } from "@/lib/localePath";
 
 export function RecipeCard({ recipe, locale = "en" }: { recipe: RecipeCardData; locale?: Locale }) {
   const strings = t(locale);
   return (
     <Link
-      href={`/recipes/${recipe.slug}`}
+      href={localePath(locale, `/recipes/${recipe.slug}`)}
       // Loading twenty recipe pages ahead of time keeps the server busy; the clicked one is what matters.
       prefetch={false}
       className="group relative flex flex-col overflow-hidden rounded-xl border border-black/10 dark:border-white/10 bg-card hover:border-accent transition-colors duration-200"

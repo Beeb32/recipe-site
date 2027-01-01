@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import type { Locale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
+import { localePath } from "@/lib/localePath";
 import { DishIcon } from "@/components/DishIcon";
 import {
   DEFAULT_GOAL,
@@ -266,7 +267,7 @@ function Planner({
                 dishOver ? "bg-accent/20 ring-1 ring-accent" : "bg-black/[0.03] dark:bg-white/[0.05]"
               } ${dragging ? "opacity-40" : ""}`}
             >
-              <Link href={`/recipes/${recipe.slug}`} draggable={false} className="flex items-start gap-2 pr-12 md:pr-0">
+              <Link href={localePath(locale, `/recipes/${recipe.slug}`)} draggable={false} className="flex items-start gap-2 pr-12 md:pr-0">
                 <DishIcon emoji={recipe.emoji} slug={recipe.slug} tags={recipe.tags} className="h-6 w-6 flex-none text-accent stroke-[2.6]" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-medium leading-snug line-clamp-2 hover:text-accent">{recipe.title}</span>

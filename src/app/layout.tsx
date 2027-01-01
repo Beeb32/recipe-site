@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Lora } from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getLocale } from "@/lib/locale";
+import { ogLocale, siteDescription } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -16,35 +17,37 @@ const lora = Lora({
   style: ["normal", "italic"],
 });
 
-const description = "Browse, search, and cook from a shared collection of recipes with real ingredients, real steps, and no fluff.";
-
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
-  title: {
-    template: `%s | ${SITE_NAME}`,
-    default: SITE_NAME,
-  },
-  description,
-  alternates: {
-    canonical: "/",
-  },
-  robots: {
-    index: true,
-    follow: true,
-  },
-  openGraph: {
-    type: "website",
-    siteName: SITE_NAME,
-    title: SITE_NAME,
+// Defaults for every page. Pages that exist in both languages (home, planner, recipes) add
+// their own canonical address and hreflang links; there is deliberately no site-wide
+// canonical here, or every page without its own would point at the home page.
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const description = siteDescription[locale];
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: {
+      template: `%s | ${SITE_NAME}`,
+      default: SITE_NAME,
+    },
     description,
-    url: SITE_URL,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: SITE_NAME,
-    description,
-  },
-};
+    robots: {
+      index: true,
+      follow: true,
+    },
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      title: SITE_NAME,
+      description,
+      locale: ogLocale[locale],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: SITE_NAME,
+      description,
+    },
+  };
+}
 
 export default async function RootLayout({
   children,

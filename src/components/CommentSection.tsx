@@ -4,6 +4,7 @@ import type { CommentWithAuthor } from "@/lib/reviews";
 import type { Locale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import { authHref } from "@/lib/safeNext";
+import { localePath } from "@/lib/localePath";
 
 export function CommentSection({
   recipeId,
@@ -43,7 +44,7 @@ export function CommentSection({
           </button>
         </form>
       ) : (
-        <Link href={authHref("/login", `/recipes/${recipeSlug}`)} prefetch={false} className="text-xs underline underline-offset-2 opacity-70 block mb-6">
+        <Link href={localePath(locale, authHref("/login", `/recipes/${recipeSlug}`))} prefetch={false} className="text-xs underline underline-offset-2 opacity-70 block mb-6">
           {strings.logInToComment}
         </Link>
       )}

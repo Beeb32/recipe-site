@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { AuthLinks } from "@/components/AuthLinks";
 import { Icon } from "@/components/Icons";
+import { localePath } from "@/lib/localePath";
 
 export async function SiteHeader() {
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
@@ -15,7 +16,7 @@ export async function SiteHeader() {
   return (
     <header className="border-b border-black/10 dark:border-white/10 sticky top-0 z-20 bg-background/85 backdrop-blur">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-3">
-        <Link href="/" aria-label="Howlish" className="flex items-center gap-2 font-serif font-semibold tracking-tight leading-none text-lg min-[420px]:text-xl whitespace-nowrap">
+        <Link href={localePath(locale, "/")} aria-label="Howlish" className="flex items-center gap-2 font-serif font-semibold tracking-tight leading-none text-lg min-[420px]:text-xl whitespace-nowrap">
           {/* Pre-sized 128px file, so no image-optimizer transformations are spent on it. */}
           <Image src="/brand/howlish-badge-128.png" alt="" width={40} height={40} unoptimized priority className="size-9 sm:size-10 shrink-0 -my-1" />
           {/* On narrow phones only the badge shows, so the menu still fits (the address bar already shows howlish.com). */}
@@ -26,7 +27,7 @@ export async function SiteHeader() {
           </span>
         </Link>
         <nav className="flex items-center gap-x-3 sm:gap-x-5 text-sm font-medium">
-          <Link href="/planner" title={strings.plannerNavLink} className="flex items-center gap-1.5 hover:text-accent transition-colors whitespace-nowrap">
+          <Link href={localePath(locale, "/planner")} title={strings.plannerNavLink} className="flex items-center gap-1.5 hover:text-accent transition-colors whitespace-nowrap">
             <Icon name="calendar" size={17} />
             <span className="sr-only min-[520px]:not-sr-only sm:hidden">{strings.plannerNavShort}</span>
             <span className="hidden sm:inline">{strings.plannerNavLink}</span>
@@ -34,7 +35,7 @@ export async function SiteHeader() {
           <LanguageToggle locale={locale} />
           {user ? (
             <>
-              <Link href="/favorites" className="hover:text-accent transition-colors">
+              <Link href={localePath(locale, "/favorites")} className="hover:text-accent transition-colors">
                 {strings.favorites}
               </Link>
               <span className="hidden sm:inline opacity-60 whitespace-nowrap">{strings.hi(user.name)}</span>
@@ -45,7 +46,7 @@ export async function SiteHeader() {
               </form>
             </>
           ) : (
-            <AuthLinks logIn={strings.logIn} signUp={strings.signUp} />
+            <AuthLinks logIn={strings.logIn} signUp={strings.signUp} locale={locale} />
           )}
         </nav>
       </div>

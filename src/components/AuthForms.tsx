@@ -5,6 +5,8 @@ import Link from "next/link";
 import { login, signup, requestPasswordReset, resetPassword } from "@/app/actions/auth";
 import type { AuthStrings } from "@/lib/i18n";
 import { authHref } from "@/lib/safeNext";
+import type { Locale } from "@/lib/locale";
+import { localePath } from "@/lib/localePath";
 
 const inputClass =
   "w-full rounded-lg border border-black/10 dark:border-white/12 bg-background px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/25";
@@ -88,7 +90,7 @@ function FormMessage({ children }: { children: ReactNode }) {
   );
 }
 
-export function LoginForm({ s, next }: { s: AuthStrings; next: string }) {
+export function LoginForm({ s, next, locale }: { s: AuthStrings; next: string; locale: Locale }) {
   const [state, action, pending] = useActionState(login, undefined);
   return (
     <Shell
@@ -97,7 +99,7 @@ export function LoginForm({ s, next }: { s: AuthStrings; next: string }) {
       footer={
         <>
           {s.noAccount}{" "}
-          <Link href={authHref("/signup", next)} prefetch={false} className="font-medium text-accent underline underline-offset-2">
+          <Link href={localePath(locale, authHref("/signup", next))} prefetch={false} className="font-medium text-accent underline underline-offset-2">
             {s.signUpLink}
           </Link>
         </>
@@ -114,7 +116,7 @@ export function LoginForm({ s, next }: { s: AuthStrings; next: string }) {
           autoComplete="current-password"
           errors={state?.errors?.password}
           aside={
-            <Link href="/forgot-password" prefetch={false} className="text-xs underline underline-offset-2 opacity-70 hover:opacity-100">
+            <Link href={localePath(locale, "/forgot-password")} prefetch={false} className="text-xs underline underline-offset-2 opacity-70 hover:opacity-100">
               {s.forgotLink}
             </Link>
           }
@@ -127,7 +129,7 @@ export function LoginForm({ s, next }: { s: AuthStrings; next: string }) {
   );
 }
 
-export function SignupForm({ s, next }: { s: AuthStrings; next: string }) {
+export function SignupForm({ s, next, locale }: { s: AuthStrings; next: string; locale: Locale }) {
   const [state, action, pending] = useActionState(signup, undefined);
   return (
     <Shell
@@ -136,7 +138,7 @@ export function SignupForm({ s, next }: { s: AuthStrings; next: string }) {
       footer={
         <>
           {s.haveAccount}{" "}
-          <Link href={authHref("/login", next)} prefetch={false} className="font-medium text-accent underline underline-offset-2">
+          <Link href={localePath(locale, authHref("/login", next))} prefetch={false} className="font-medium text-accent underline underline-offset-2">
             {s.logInLink}
           </Link>
         </>
@@ -163,14 +165,14 @@ export function SignupForm({ s, next }: { s: AuthStrings; next: string }) {
   );
 }
 
-export function ForgotPasswordForm({ s }: { s: AuthStrings }) {
+export function ForgotPasswordForm({ s, locale }: { s: AuthStrings; locale: Locale }) {
   const [state, action, pending] = useActionState(requestPasswordReset, undefined);
   return (
     <Shell
       title={s.forgotTitle}
       intro={state?.message ? undefined : s.forgotIntro}
       footer={
-        <Link href="/login" prefetch={false} className="font-medium text-accent underline underline-offset-2">
+        <Link href={localePath(locale, "/login")} prefetch={false} className="font-medium text-accent underline underline-offset-2">
           {s.backToLogin}
         </Link>
       }
@@ -191,13 +193,13 @@ export function ForgotPasswordForm({ s }: { s: AuthStrings }) {
   );
 }
 
-export function ResetPasswordForm({ s, token }: { s: AuthStrings; token: string }) {
+export function ResetPasswordForm({ s, token, locale }: { s: AuthStrings; token: string; locale: Locale }) {
   const [state, action, pending] = useActionState(resetPassword, undefined);
 
   if (!token) {
     return (
       <Shell title={s.forgotTitle} intro={s.missingToken}>
-        <Link href="/forgot-password" prefetch={false} className="text-sm font-medium text-accent underline underline-offset-2">
+        <Link href={localePath(locale, "/forgot-password")} prefetch={false} className="text-sm font-medium text-accent underline underline-offset-2">
           {s.requestNew}
         </Link>
       </Shell>
@@ -208,7 +210,7 @@ export function ResetPasswordForm({ s, token }: { s: AuthStrings; token: string 
     <Shell
       title={s.resetTitle}
       footer={
-        <Link href="/forgot-password" prefetch={false} className="font-medium text-accent underline underline-offset-2">
+        <Link href={localePath(locale, "/forgot-password")} prefetch={false} className="font-medium text-accent underline underline-offset-2">
           {s.requestNew}
         </Link>
       }

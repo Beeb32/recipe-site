@@ -4,14 +4,14 @@ import { getFavoriteRecipesForUser } from "@/lib/favorites";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import { RecipeCard } from "@/components/RecipeCard";
+import { localePath } from "@/lib/localePath";
 
 export default async function FavoritesPage() {
-  const user = await getCurrentUser();
+  const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   if (!user) {
-    redirect("/login");
+    redirect(localePath(locale, "/login"));
   }
 
-  const locale = await getLocale();
   const strings = t(locale);
   const recipes = await getFavoriteRecipesForUser(user.id, locale);
 

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { createSession, deleteSession } from "@/lib/session";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { SITE_URL } from "@/lib/site";
+import { localePath } from "@/lib/localePath";
 import { getLocale, type Locale } from "@/lib/locale";
 import { authError } from "@/lib/i18n";
 import { safeNext } from "@/lib/safeNext";
@@ -68,7 +69,7 @@ export async function signup(state: SignupFormState, formData: FormData): Promis
   });
 
   await createSession(user.id);
-  redirect(safeNext(formData.get("next")));
+  redirect(localePath(locale, safeNext(formData.get("next"))));
 }
 
 export async function login(state: LoginFormState, formData: FormData): Promise<LoginFormState> {
@@ -101,7 +102,7 @@ export async function login(state: LoginFormState, formData: FormData): Promise<
   }
 
   await createSession(user.id);
-  redirect(safeNext(formData.get("next")));
+  redirect(localePath(locale, safeNext(formData.get("next"))));
 }
 
 export async function requestPasswordReset(
@@ -143,7 +144,7 @@ export async function requestPasswordReset(
     },
   });
 
-  await sendPasswordResetEmail(email, `${SITE_URL}/reset-password?token=${token}`);
+  await sendPasswordResetEmail(email, `${SITE_URL}${localePath(locale, "/reset-password")}?token=${token}`);
 
   return confirmation;
 }
@@ -180,10 +181,10 @@ export async function resetPassword(
   await prisma.passwordResetToken.delete({ where: { id: resetToken.id } });
 
   await createSession(resetToken.userId);
-  redirect("/");
+  redirect(localePath(locale, "/"));
 }
 
 export async function logout() {
   await deleteSession();
-  redirect("/");
+  redirect(localePath(await getLocale(), "/"));
 }

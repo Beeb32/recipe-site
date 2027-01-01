@@ -1,6 +1,26 @@
 import { getAllRecipesLight, getAllTags } from "@/lib/recipes";
 import { getLocale } from "@/lib/locale";
 import { RecipeBrowser } from "@/components/RecipeBrowser";
+import type { Metadata } from "next";
+import { languageAlternates } from "@/lib/localePath";
+import { ogLocale, siteDescription } from "@/lib/seo";
+import { SITE_NAME } from "@/lib/site";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const alternates = languageAlternates("/", locale);
+  return {
+    alternates,
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      title: SITE_NAME,
+      description: siteDescription[locale],
+      url: alternates.canonical,
+      locale: ogLocale[locale],
+    },
+  };
+}
 
 export default async function Home() {
   const locale = await getLocale();
