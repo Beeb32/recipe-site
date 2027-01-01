@@ -11,6 +11,14 @@ export const siteDescription: Record<Locale, string> = {
 
 export const ogLocale: Record<Locale, string> = { en: "en_US", bg: "bg_BG" };
 
+// Title of the home page in search results and browser tabs: says what the site is, not only its
+// name (Google shows the name "Howlish" separately above it). Kept under ~60 characters so Google
+// doesn't cut it off. "800+" stays true as recipes are added.
+export const homeTitle: Record<Locale, string> = {
+  en: "Howlish – 800+ recipes with nutrition and a weekly planner",
+  bg: "Howlish – над 800 рецепти с калории и седмично меню",
+};
+
 export const plannerDescription: Record<Locale, string> = {
   en: "Plan breakfast, lunch and dinner for the whole week, track calories and protein, and get a shopping list.",
   bg: "Планирай закуска, обяд и вечеря за цялата седмица, следи калориите и протеина и вземи списък за пазаруване.",
