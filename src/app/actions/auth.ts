@@ -144,7 +144,7 @@ export async function requestPasswordReset(
     },
   });
 
-  await sendPasswordResetEmail(email, `${SITE_URL}${localePath(locale, "/reset-password")}?token=${token}`);
+  await sendPasswordResetEmail(email, `${SITE_URL}${localePath(locale, "/reset-password")}?token=${token}`, locale);
 
   return confirmation;
 }
