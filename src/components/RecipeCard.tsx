@@ -3,6 +3,7 @@ import type { RecipeCardData } from "@/lib/recipes";
 import type { Locale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
 import { DishMedia } from "@/components/DishMedia";
+import { FilmBadge } from "@/components/FilmBadge";
 import { Icon } from "@/components/Icons";
 import { CardPending } from "@/components/CardPending";
 import { localePath } from "@/lib/localePath";
@@ -18,6 +19,7 @@ export function RecipeCard({ recipe, locale = "en" }: { recipe: RecipeCardData; 
     >
       <div className="relative aspect-video overflow-hidden border-b border-black/10 dark:border-white/10">
         <DishMedia slug={recipe.slug} emoji={recipe.imageEmoji} tags={recipe.tags} title={recipe.title} />
+        <FilmBadge slug={recipe.slug} locale={locale} />
       </div>
       <div className="flex flex-1 flex-col p-4">
         <h3 className="text-lg font-semibold leading-snug mb-1.5 group-hover:text-accent transition-colors">{recipe.title}</h3>

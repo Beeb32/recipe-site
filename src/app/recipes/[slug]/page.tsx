@@ -1,4 +1,5 @@
 import { DishMedia } from "@/components/DishMedia";
+import { FilmBadge } from "@/components/FilmBadge";
 import { Icon } from "@/components/Icons";
 import { Description } from "@/components/Description";
 import { RecipeActions } from "@/components/RecipeActions";
@@ -192,6 +193,7 @@ export default async function RecipePage({
 
       <div className={`group relative overflow-hidden rounded-xl border border-black/10 dark:border-white/10 mt-5 ${recipeImageSrc(recipe.slug, "hero") ? "aspect-[16/10] sm:aspect-[2/1]" : "h-24 sm:h-28"}`}>
         <DishMedia slug={recipe.slug} emoji={recipe.imageEmoji} tags={recipe.tags} title={recipe.title} kind="hero" priority sizes="(min-width: 768px) 768px, 100vw" />
+        <FilmBadge slug={recipe.slug} locale={locale} large />
       </div>
 
       {recipe.nutrition && (

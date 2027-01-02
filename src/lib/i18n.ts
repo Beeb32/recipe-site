@@ -542,9 +542,10 @@ export function authError(locale: Locale, code: string): string {
 // in RecipeBrowser's filter logic) - only their displayed label changes
 // with locale.
 const tagLabels: Record<Locale, Record<string, string>> = {
-  en: { ninja: "Ninja Foodi" },
+  en: { ninja: "Ninja Foodi", movies: "from films & TV" },
   bg: {
     ninja: "Мултикукър Ninja",
+    movies: "от филми и сериали",
     asian: "азиатско",
     baking: "печене",
     breakfast: "закуска",

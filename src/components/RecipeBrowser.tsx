@@ -18,7 +18,7 @@ const TAG_PREVIEW_COUNT = 14;
 // so a cuisine added with new recipes shows up in the cuisine menu by itself.
 const DISH_TAGS = new Set([
   "breakfast", "lunch", "dinner", "dessert", "baking", "snack", "salad", "soup", "appetizer", "sandwich",
-  "vegetarian", "vegan", "quick", "ninja",
+  "vegetarian", "vegan", "quick", "ninja", "movies",
 ]);
 // Cuisines with at least this many recipes are listed first in the menu.
 const POPULAR_CUISINE_MIN = 10;
