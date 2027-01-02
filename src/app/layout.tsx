@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Lora } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { BulgarianSuggestion } from "@/components/BulgarianSuggestion";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -67,6 +68,8 @@ export default async function RootLayout({
         {locale === "en" && <BulgarianSuggestion />}
         <div className="flex-1 flex flex-col">{children}</div>
         <SiteFooter />
+        {/* Visitor counts in Vercel → Analytics: no cookies, so no consent banner is needed. */}
+        <Analytics />
       </body>
     </html>
   );
